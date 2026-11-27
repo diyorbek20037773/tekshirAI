@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Download, Upload, FileSpreadsheet, CheckCircle, AlertCircle, Trash2, Loader2 } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -22,8 +22,8 @@ interface PreviewResponse {
   valid_count: number;
   error_count: number;
   errors: { row: number; error: string }[];
-  preview: any[];
-  valid_data: any[];
+  preview: Record<string, unknown>[];
+  valid_data: Record<string, unknown>[];
 }
 
 interface Stats {
@@ -44,16 +44,16 @@ export default function MaktabYuklashPage({ adminId }: Props) {
 
   const headers = { 'X-Admin-Token': adminId };
 
-  const fetchStats = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/upload/stats`, { headers });
-      if (res.ok) setStats(await res.json());
-    } catch {}
-  };
+  const fetchStats = useCallback(() => {
+    fetch(`${API_BASE}/api/admin/upload/stats`, { headers: { 'X-Admin-Token': adminId } })
+      .then(res => (res.ok ? res.json() : null))
+      .then((data: Stats | null) => { if (data) setStats(data); })
+      .catch(err => console.warn('Upload stats unavailable', err));
+  }, [adminId]);
 
   useEffect(() => {
     fetchStats();
-  }, []);
+  }, [fetchStats]);
 
   const downloadTemplate = () => {
     window.open(`${API_BASE}/api/admin/upload/template/${activeTab}`, '_blank');
@@ -87,8 +87,8 @@ export default function MaktabYuklashPage({ adminId }: Props) {
         const err = await res.json().catch(() => ({}));
         setMessage({ type: 'error', text: err.detail || 'Yuklashda xatolik' });
       }
-    } catch (e: any) {
-      setMessage({ type: 'error', text: 'Server bilan aloqa yo\'q' });
+    } catch {
+      setMessage({ type: 'error', text: "Server bilan aloqa yo'q" });
     }
     setLoading(false);
   };
@@ -134,15 +134,20 @@ export default function MaktabYuklashPage({ adminId }: Props) {
         const data = await res.json();
         setMessage({ type: 'success', text: `${data.deleted} ta yozuv o'chirildi` });
         fetchStats();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: err.detail || "O'chirishda xato" });
       }
-    } catch {}
+    } catch {
+      setMessage({ type: 'error', text: "Server bilan aloqa yo'q" });
+    }
     setConfirming(false);
   };
 
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-8 py-6">
+      <div className="bg-white border-b border-slate-200 px-4 py-4 sm:px-8 sm:py-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-800">Maktab ma'lumotlari</h1>
@@ -153,7 +158,7 @@ export default function MaktabYuklashPage({ adminId }: Props) {
 
       {/* Statistika */}
       {stats && (
-        <div className="px-8 py-4 bg-slate-50 border-b border-slate-200">
+        <div className="px-4 sm:px-8 py-4 bg-slate-50 border-b border-slate-200">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-w-4xl">
             <div className="bg-white rounded-lg p-3 border border-slate-200">
               <p className="text-xs text-slate-500">🏫 Maktablar</p>
@@ -175,7 +180,7 @@ export default function MaktabYuklashPage({ adminId }: Props) {
         </div>
       )}
 
-      <div className="p-8">
+      <div className="p-4 sm:p-8">
         {/* Tabs */}
         <div className="flex gap-2 mb-6 border-b border-slate-200">
           {TABS.map(tab => (

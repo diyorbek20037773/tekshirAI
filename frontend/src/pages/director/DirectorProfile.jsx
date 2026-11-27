@@ -15,7 +15,7 @@ export default function DirectorProfile() {
       <div className="max-w-md mx-auto">
         <button onClick={() => navigate('/director')}
           className="flex items-center gap-2 text-gray-500 mb-4 hover:text-gray-700">
-          <ArrowLeft className="w-5 h-5" /> Dashboard
+          <ArrowLeft className="w-5 h-5" /> Bosh sahifa
         </button>
 
         <div className="bg-white rounded-2xl p-6 shadow-sm text-center">

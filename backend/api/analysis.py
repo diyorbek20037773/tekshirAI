@@ -6,11 +6,13 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, desc, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from backend.database import get_db
 from backend.models.user import User
 from backend.models.submission import Submission
 from backend.services.gemini_service import GeminiService
+from backend.services.analytics import subject_eq
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/analysis", tags=["analysis"])
@@ -49,6 +51,7 @@ async def get_student_analysis(telegram_id: int, db: AsyncSession = Depends(get_
     # Barcha submissionlarni olish
     subs_result = await db.execute(
         select(Submission)
+        .options(defer(Submission.image_url))
         .where(and_(Submission.student_id == user.id, Submission.status == "completed"))
         .order_by(desc(Submission.created_at))
         .limit(100)
@@ -162,14 +165,58 @@ async def get_student_analysis(telegram_id: int, db: AsyncSession = Depends(get_
     }
 
 
+def _empty_risks(message: str | None = None) -> dict:
+    result = _risks_response([], [], [])
+    if message:
+        result["message"] = message
+    return result
+
+
+def _risks_response(green: list, yellow: list, red: list) -> dict:
+    return {
+        "green": green,
+        "yellow": yellow,
+        "red": red,
+        "summary": {
+            "green_count": len(green),
+            "yellow_count": len(yellow),
+            "red_count": len(red),
+            "total": len(green) + len(yellow) + len(red),
+            "green_advice": "Murakkabroq topshiriqlar bering — ular tayyor",
+            "yellow_advice": "Mashqni davom etsin, zaif mavzularga e'tibor bering",
+            "red_advice": "Individual yondashuv kerak, ota-onani xabardor qiling",
+        },
+    }
+
+
 @router.get("/classroom-risks")
 async def get_classroom_risks(
     maktab: str = None,
     grade: int = None,
     subject: str = None,
+    telegram_id: int | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """O'quvchilarni 3 guruhga bo'lish — maktab/sinf/fan filtri bilan."""
+    """O'quvchilarni 3 guruhga bo'lish — maktab/sinf/fan filtri bilan.
+
+    School scope is required: pass `maktab`, or the teacher/director's
+    `telegram_id` (their school is used). Without either, the response is
+    empty instead of listing students from every school.
+    """
+    if telegram_id is not None:
+        staff_result = await db.execute(
+            select(User.maktab)
+            .where(User.telegram_id == telegram_id, User.role.in_(("teacher", "director")))
+            .order_by(desc(User.created_at))
+            .limit(1)
+        )
+        staff_maktab = staff_result.scalar_one_or_none()
+        if staff_maktab:
+            # A known teacher/director only sees their own school
+            maktab = staff_maktab
+
+    if not maktab:
+        return _empty_risks("Maktab ko'rsatilmagan")
 
     # Subject filter: Submission.subject bo'yicha — o'quvchida subject yo'q endi
     sub_join_conditions = [
@@ -177,7 +224,7 @@ async def get_classroom_risks(
         Submission.status == "completed",
     ]
     if subject:
-        sub_join_conditions.append(Submission.subject.ilike(subject))
+        sub_join_conditions.append(subject_eq(Submission.subject, subject))
 
     query = (
         select(
@@ -185,16 +232,38 @@ async def get_classroom_risks(
             func.avg(Submission.score).label("avg_score"),
             func.count(Submission.id).label("sub_count"),
         )
-        .outerjoin(Submission, and_(*sub_join_conditions))
-        .where(User.role == "student")
+        .join(Submission, and_(*sub_join_conditions))
+        .where(User.role == "student", User.maktab == maktab)
     )
-    if maktab:
-        query = query.where(User.maktab == maktab)
     if grade:
         query = query.where(User.grade == grade)
 
     result = await db.execute(query.group_by(User.id))
     rows = result.all()
+
+    # Weak topics: last 10 submissions per student in ONE window-function query
+    # (was one query per student)
+    weak_by_student: dict = defaultdict(set)
+    student_ids = [row.id for row in rows]
+    if student_ids:
+        weak_conditions = [Submission.student_id.in_(student_ids), Submission.status == "completed"]
+        if subject:
+            weak_conditions.append(subject_eq(Submission.subject, subject))
+        rn = func.row_number().over(
+            partition_by=Submission.student_id, order_by=desc(Submission.created_at)
+        ).label("rn")
+        ranked = (
+            select(Submission.student_id, Submission.ai_result, rn)
+            .where(and_(*weak_conditions))
+            .subquery()
+        )
+        weak_result = await db.execute(
+            select(ranked.c.student_id, ranked.c.ai_result).where(ranked.c.rn <= 10)
+        )
+        for student_id, ai_result in weak_result.all():
+            if ai_result:
+                for t in ai_result.get("weak_topics", []):
+                    weak_by_student[student_id].add(t)
 
     green, yellow, red = [], [], []
 
@@ -206,23 +275,10 @@ async def get_classroom_risks(
         if sub_count == 0:
             continue
 
-        # Zaif mavzular — shu fandagi submissionlardan
-        weak_conditions = [Submission.student_id == row.id, Submission.status == "completed"]
-        if subject:
-            weak_conditions.append(Submission.subject.ilike(subject))
-        weak_result = await db.execute(
-            select(Submission.ai_result)
-            .where(and_(*weak_conditions))
-            .order_by(desc(Submission.created_at))
-            .limit(10)
-        )
-        weak_topics = set()
-        for (ai_result,) in weak_result.all():
-            if ai_result:
-                for t in ai_result.get("weak_topics", []):
-                    weak_topics.add(t)
+        weak_topics = weak_by_student.get(row.id, set())
 
         student_info = {
+            # telegram_id is kept: the dashboard links to /teacher/student/{telegram_id}
             "telegram_id": row.telegram_id,
             "name": row.full_name,
             "grade": row.grade,
@@ -244,20 +300,7 @@ async def get_classroom_risks(
     yellow.sort(key=lambda x: -x["avg_score"])
     red.sort(key=lambda x: x["avg_score"])
 
-    return {
-        "green": green,
-        "yellow": yellow,
-        "red": red,
-        "summary": {
-            "green_count": len(green),
-            "yellow_count": len(yellow),
-            "red_count": len(red),
-            "total": len(green) + len(yellow) + len(red),
-            "green_advice": "Murakkabroq topshiriqlar bering — ular tayyor",
-            "yellow_advice": "Mashqni davom etsin, zaif mavzularga e'tibor bering",
-            "red_advice": "Individual yondashuv kerak, ota-onani xabardor qiling",
-        },
-    }
+    return _risks_response(green, yellow, red)
 
 
 @router.get("/career-prediction/{telegram_id}")
@@ -275,6 +318,7 @@ async def get_career_prediction(telegram_id: int, db: AsyncSession = Depends(get
     # Barcha submissionlarni olish
     subs_result = await db.execute(
         select(Submission)
+        .options(defer(Submission.image_url))
         .where(and_(Submission.student_id == user.id, Submission.status == "completed"))
         .order_by(desc(Submission.created_at))
         .limit(100)

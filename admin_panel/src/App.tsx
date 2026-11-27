@@ -9,6 +9,10 @@ import ProfilPage from './pages/ProfilPage';
 import LoginPage from './pages/LoginPage';
 import MaktabYuklashPage from './pages/MaktabYuklashPage';
 
+// The panel is served under /admin (vite `base: '/admin/'`, backend /admin/* catch-all).
+// Without a basename, a refresh on /admin/... falls through to `*` and redirects to the main site.
+const ROUTER_BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+
 export default function App() {
   const [adminToken, setAdminToken] = useState<string | null>(
     localStorage.getItem('adminToken')
@@ -39,14 +43,14 @@ export default function App() {
 
   if (!adminToken) {
     return (
-      <BrowserRouter>
+      <BrowserRouter basename={ROUTER_BASENAME}>
         <LoginPage onLogin={handleLogin} />
       </BrowserRouter>
     );
   }
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={ROUTER_BASENAME}>
       <Routes>
         <Route element={<Layout adminId={adminToken} onLogout={handleLogout} />}>
           <Route index element={<DashboardPage adminId={adminToken} />} />

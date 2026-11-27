@@ -3,10 +3,37 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Users, BookCheck, TrendingUp, Clock, LogOut, Camera, X, Send, Loader2, Image, Compass, ClipboardList, Plus, Trash2, ArrowLeft, Eye } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { getRandomTeacherQuote } from '../../data/quotes'
-import { browserLogout } from '../../utils/session'
+import { browserLogout, isBrowserMode } from '../../utils/session'
+import { displaySubject } from '../../components/subject'
 import RatingModal from '../../components/RatingModal'
 import PullToRefresh from '../../components/PullToRefresh'
 import { shouldShowRating, markRatingShown } from '../../utils/ratingHelper'
+import { EXPERIMENTS, SUBJECTS as LAB_SUBJECTS, getExperiment } from '../../lab/engine/experiments'
+
+// Lab subject id ('kimyo') -> display title ('Kimyo'); matches GRADE_SUBJECTS naming on the student side
+const labSubjectTitle = (id) => LAB_SUBJECTS.find(s => s.id === id)?.title || id
+
+// Seconds -> "m:ss"
+const formatDuration = (sec) => {
+  const s = Math.max(0, Math.round(sec || 0))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// Join non-empty parts: ["7-sinf", "", "Fizika"] -> "7-sinf | Fizika" (no dangling separators)
+const joinParts = (parts, sep = ' | ') => parts.filter(Boolean).join(sep)
+
+// Long topic names collide on the chart axis — shorten them (full text stays in the tooltip)
+const shortTick = (t) => {
+  const str = String(t ?? '')
+  return str.length > 12 ? `${str.slice(0, 11)}…` : str
+}
+
+// Half-credit problem (right method, small slip)
+const isPartial = (p) => !p.is_correct && Number(p.score) > 0 && Number(p.score) < 1
+
+function SkeletonBlock({ className = '' }) {
+  return <div className={`bg-gray-200/70 rounded-xl animate-pulse ${className}`} />
+}
 
 function StatCard({ icon: Icon, title, value, color }) {
   const colors = {
@@ -54,6 +81,11 @@ export default function TeacherDashboard() {
   const [capturedImage, setCapturedImage] = useState(null)
   const [checking, setChecking] = useState(false)
   const [checkResult, setCheckResult] = useState(null)
+  const [checkGrade, setCheckGrade] = useState(() => Number(localStorage.getItem('teacherGrade')) || 7)
+  const checkGalleryRef = useRef(null)
+  // Object URL for the captured photo — created once per image (not on every render) and revoked
+  const capturedUrl = useMemo(() => (capturedImage ? URL.createObjectURL(capturedImage) : null), [capturedImage])
+  useEffect(() => () => { if (capturedUrl) URL.revokeObjectURL(capturedUrl) }, [capturedUrl])
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const streamRef = useRef(null)
@@ -68,10 +100,37 @@ export default function TeacherDashboard() {
   const [assignSaving, setAssignSaving] = useState(false)
   const [assignImage, setAssignImage] = useState(null)
   const assignImageRef = useRef(null)
+  // Topshiriq turi: 'normal' (daftar rasmi) | 'lab' (virtual laboratoriya)
+  const [assignType, setAssignType] = useState('normal')
+  const [assignLabSlug, setAssignLabSlug] = useState(EXPERIMENTS[0]?.slug || '')
+
+  // Apply a lab experiment to the form: subject follows the experiment, title is prefilled
+  // when empty or still holding another experiment's auto-filled title
+  const applyLabExperiment = (slug) => {
+    const exp = getExperiment(slug)
+    setAssignLabSlug(slug)
+    if (!exp) return
+    setAssignSubject(labSubjectTitle(exp.subject))
+    setAssignTitle(prev => (!prev.trim() || EXPERIMENTS.some(e => e.title === prev.trim())) ? exp.title : prev)
+  }
+
+  const changeAssignType = (type) => {
+    if (type === assignType) return
+    setAssignType(type)
+    if (type === 'lab') {
+      applyLabExperiment(assignLabSlug || EXPERIMENTS[0]?.slug)
+      setAssignImage(null)
+      if (assignImageRef.current) assignImageRef.current.value = ''
+    } else {
+      setAssignSubject(teacherSubject || 'Matematika')
+      setAssignTitle(prev => EXPERIMENTS.some(e => e.title === prev.trim()) ? '' : prev)
+    }
+  }
 
   // Topshiriq detail view uchun
   const [selectedAssignment, setSelectedAssignment] = useState(null)
   const [assignmentSubmissions, setAssignmentSubmissions] = useState([])
+  const [labResults, setLabResults] = useState([])
   const [loadingSubmissions, setLoadingSubmissions] = useState(false)
   const [selectedSubmission, setSelectedSubmission] = useState(null)
   const [loadingSubmissionDetail, setLoadingSubmissionDetail] = useState(false)
@@ -81,6 +140,17 @@ export default function TeacherDashboard() {
     setSelectedAssignment(a)
     setSelectedSubmission(null)
     setLoadingSubmissions(true)
+    // Laboratoriya topshirig'i — natijalar lab urinishlaridan olinadi
+    if (a.lab_experiment) {
+      try {
+        const res = await fetch(`/api/lab/assignment/${a.id}/results?telegram_id=${telegramId}`)
+        setLabResults(res.ok ? await res.json() : [])
+      } catch {
+        setLabResults([])
+      }
+      setLoadingSubmissions(false)
+      return
+    }
     try {
       const res = await fetch(`/api/assignments/${a.id}/submissions?telegram_id=${telegramId}`)
       if (res.ok) {
@@ -129,6 +199,7 @@ export default function TeacherDashboard() {
       alert('Iltimos, topshiriq nomini kiriting')
       return
     }
+    const isLab = assignType === 'lab' && !!assignLabSlug
     setAssignSaving(true)
     try {
       const res = await fetch('/api/assignments/', {
@@ -138,14 +209,16 @@ export default function TeacherDashboard() {
           teacher_telegram_id: Number(telegramId),
           title: assignTitle.trim(),
           description: assignDesc.trim() || null,
-          subject: assignSubject,
+          // Subjects are stored lowercase everywhere else (check API, analytics)
+          subject: (assignSubject || '').trim().toLowerCase(),
           grade: assignGrade,
+          lab_experiment: isLab ? assignLabSlug : null,
         }),
       })
       if (res.ok) {
         const data = await res.json()
-        // Rasm yuklash (agar tanlangan bo'lsa)
-        if (assignImage && data.id) {
+        // Rasm yuklash (agar tanlangan bo'lsa; laboratoriya topshirig'ida rasm yo'q)
+        if (!isLab && assignImage && data.id) {
           const formData = new FormData()
           formData.append('file', assignImage)
           await fetch(`/api/assignments/${data.id}/image`, { method: 'POST', body: formData }).catch(() => {})
@@ -154,6 +227,10 @@ export default function TeacherDashboard() {
         setAssignDesc('')
         setAssignImage(null)
         if (assignImageRef.current) assignImageRef.current.value = ''
+        if (isLab) {
+          setAssignType('normal')
+          setAssignSubject(teacherSubject || 'Matematika')
+        }
         setShowNewAssignment(false)
         fetchAssignments()
       }
@@ -171,13 +248,16 @@ export default function TeacherDashboard() {
     // O'qituvchi faqat o'z fani va maktabi bo'yicha ma'lumotlarni ko'radi
     const params = new URLSearchParams()
     if (teacherMaktab) params.append('maktab', teacherMaktab)
-    if (teacherSubject) params.append('subject', teacherSubject)
+    if (teacherSubject) params.append('subject', teacherSubject.toLowerCase())
     const q = params.toString() ? `&${params.toString()}` : ''
     const qStart = params.toString() ? `?${params.toString()}` : ''
     const studentsParams = new URLSearchParams()
     if (teacherMaktab) studentsParams.append('maktab', teacherMaktab)
     const risksParams = new URLSearchParams()
-    if (teacherSubject) risksParams.append('subject', teacherSubject)
+    // Backend scopes risks to the teacher (telegram_id) or school; without either it returns empty lists
+    if (telegramId) risksParams.append('telegram_id', telegramId)
+    if (teacherMaktab) risksParams.append('maktab', teacherMaktab)
+    if (teacherSubject) risksParams.append('subject', teacherSubject.toLowerCase())
     const risksQ = risksParams.toString() ? `?${risksParams.toString()}` : ''
     Promise.all([
       fetch(`/api/users/students${studentsParams.toString() ? `?${studentsParams.toString()}` : ''}`).then(r => r.json()).catch(() => ({ students: [] })),
@@ -185,11 +265,13 @@ export default function TeacherDashboard() {
       fetch(`/api/dashboard/recent-all?limit=10${q}`).then(r => r.json()).catch(() => []),
       fetch(`/api/dashboard/topic-errors-all${qStart}`).then(r => r.json()).catch(() => []),
       fetch(`/api/dashboard/stats-all${qStart}`).then(r => r.json()).catch(() => null),
-    ]).then(([studentsData, risksData, recent, errors, stats]) => {
-      setStudents(studentsData.students || [])
+    ]).then(([studentsData, risksData, recentRaw, errors, stats]) => {
+      let recent = recentRaw
+      setStudents(Array.isArray(studentsData?.students) ? studentsData.students : [])
       setRiskData(risksData)
-      setTopicErrors(errors)
+      setTopicErrors(Array.isArray(errors) ? errors : [])
       setGlobalStats(stats)
+      if (!Array.isArray(recent)) recent = []
 
       if (recent.length > 0 && lastSubIdRef.current && recent[0].id !== lastSubIdRef.current) {
         const newSub = recent[0]
@@ -214,6 +296,11 @@ export default function TeacherDashboard() {
     return () => clearInterval(interval)
   }, [])
 
+  // Stop the camera stream if the page unmounts while it is open
+  useEffect(() => () => {
+    if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop())
+  }, [])
+
   // Kamera funksiyalari
   const openCamera = useCallback(async () => {
     try {
@@ -230,7 +317,7 @@ export default function TeacherDashboard() {
         }
       }, 100)
     } catch (err) {
-      alert('Kameraga ruxsat berilmadi')
+      alert("Kamera ochilmadi. «Galereyadan» tugmasi orqali rasm yuklang yoki brauzer sozlamalaridan kameraga ruxsat bering.")
     }
   }, [])
 
@@ -264,15 +351,16 @@ export default function TeacherDashboard() {
       const formData = new FormData()
       formData.append('image', capturedImage, 'teacher_check.jpg')
       formData.append('subject', teacherSubject.toLowerCase() || 'matematika')
-      formData.append('grade', '7')
+      formData.append('grade', String(checkGrade))
       formData.append('telegram_id', telegramId || '0')
 
       const res = await fetch('/api/check/homework', { method: 'POST', body: formData })
-      const data = await res.json()
-      if (data.success) {
+      const data = await res.json().catch(() => ({}))
+      if (data.success && data.result) {
         setCheckResult(data.result)
       } else {
-        setCheckResult({ error: data.message || "Tekshirib bo'lmadi" })
+        const msg = data.message || data.error_message
+        setCheckResult({ error: msg && !msg.startsWith('Xatolik:') ? msg : "Tekshirib bo'lmadi. Rasmni aniqroq qilib qayta urinib ko'ring." })
       }
     } catch {
       setCheckResult({ error: "Server bilan aloqa yo'q" })
@@ -281,10 +369,52 @@ export default function TeacherDashboard() {
   }
 
   const totalStudents = students.length
+  // Copy before sorting — Array.prototype.sort mutates React state in place
+  const sortedStudents = useMemo(
+    () => [...students].sort((a, b) => (b.avg_score || 0) - (a.avg_score || 0)),
+    [students]
+  )
   const avgScore = globalStats?.avg_score || 0
 
-  // Orqaga — rol menyusiga qaytish
+  // Brauzer rejimi: Back closes the open detail view (submission → assignment → dashboard)
+  // instead of sending a logged-in teacher to the role picker.
+  const detailDepth = selectedSubmission ? 2 : selectedAssignment ? 1 : 0
+  const poppingRef = useRef(false)
+  const closeTopDetail = () => {
+    if (selectedSubmission) {
+      setSelectedSubmission(null)
+    } else {
+      setSelectedAssignment(null)
+      setAssignmentSubmissions([])
+      setLabResults([])
+    }
+  }
+  const goBackDetail = () => {
+    if (isBrowserMode() && window.history.state?.tekshirDetail) {
+      window.history.back() // popstate handler below closes the view
+      return
+    }
+    closeTopDetail()
+  }
   useEffect(() => {
+    if (!isBrowserMode() || detailDepth === 0) return
+    if (poppingRef.current) {
+      poppingRef.current = false // entry for this depth already exists
+    } else {
+      window.history.pushState({ tekshirDetail: detailDepth }, '', window.location.href)
+    }
+    const onPop = () => {
+      poppingRef.current = true
+      closeTopDetail()
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailDepth])
+
+  // Orqaga — rol menyusiga qaytish (faqat Telegram Mini App ichida)
+  useEffect(() => {
+    if (isBrowserMode()) return
     window.history.pushState(null, '', window.location.href)
     const handlePopState = () => {
       sessionStorage.setItem('showRoleMenu', 'true')
@@ -320,14 +450,17 @@ export default function TeacherDashboard() {
       <div className="min-h-screen bg-gray-50">
         <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-10">
           <div className="max-w-lg mx-auto flex items-center gap-3">
-            <button onClick={() => setSelectedSubmission(null)} className="p-1.5 rounded-lg hover:bg-gray-100">
+            <button onClick={goBackDetail} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Orqaga">
               <ArrowLeft className="w-5 h-5 text-gray-600" />
             </button>
             <div className="flex-1 min-w-0">
               <h2 className="text-sm font-bold text-gray-800 truncate">{selectedSubmission.student_name}</h2>
               <p className="text-[11px] text-gray-500">
-                {selectedSubmission.subject} · {selectedSubmission.grade}-sinf ·{' '}
-                {selectedSubmission.created_at ? new Date(selectedSubmission.created_at).toLocaleString('uz') : ''}
+                {joinParts([
+                  displaySubject(selectedSubmission.subject),
+                  selectedSubmission.grade ? `${selectedSubmission.grade}-sinf` : '',
+                  selectedSubmission.created_at ? new Date(selectedSubmission.created_at).toLocaleString('uz') : '',
+                ], ' · ')}
               </p>
             </div>
           </div>
@@ -363,11 +496,16 @@ export default function TeacherDashboard() {
               <h3 className="text-sm font-bold text-gray-800 mb-3">Masalalar tahlili</h3>
               <div className="space-y-2">
                 {probs.map((p, i) => (
-                  <div key={i} className={`p-3 rounded-xl border ${p.is_correct ? 'bg-success-50 border-success-100' : 'bg-danger-50 border-danger-100'}`}>
+                  <div key={i} className={`p-3 rounded-xl border ${p.is_correct ? 'bg-success-50 border-success-100' : isPartial(p) ? 'bg-accent-50 border-accent-100' : 'bg-danger-50 border-danger-100'}`}>
                     <div className="flex items-start gap-2">
-                      <span className="mt-0.5">{p.is_correct ? '✅' : '❌'}</span>
+                      <span className={`mt-0.5 ${isPartial(p) ? 'font-bold text-accent-600' : ''}`}>{p.is_correct ? '✅' : isPartial(p) ? '½' : '❌'}</span>
                       <div className="flex-1">
-                        <p className="text-sm font-medium text-gray-700">{p.number}-masala: {p.problem_text}</p>
+                        <p className="text-sm font-medium text-gray-700">{p.label || `${p.number ?? i + 1}-masala`}: {p.problem_text}</p>
+                        {String(p.reading_confidence || '').toLowerCase() === 'low' && (
+                          <span className="inline-block mt-1 text-[10px] bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full font-medium">
+                            ✍️ Yozuv noaniq — tasdiqlang
+                          </span>
+                        )}
                         {p.student_solution && <p className="text-xs text-gray-500 mt-0.5">Yechim: {p.student_solution}</p>}
                         {!p.is_correct && (
                           <div className="mt-2 space-y-1">
@@ -395,18 +533,22 @@ export default function TeacherDashboard() {
 
   // === ASSIGNMENT DETAIL VIEW (o'quvchilar ro'yxati) ===
   if (selectedAssignment) {
+    const labExp = selectedAssignment.lab_experiment ? getExperiment(selectedAssignment.lab_experiment) : null
     return (
       <div className="min-h-screen bg-gray-50">
         <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-10">
           <div className="max-w-lg mx-auto flex items-center gap-3">
-            <button onClick={() => { setSelectedAssignment(null); setAssignmentSubmissions([]) }} className="p-1.5 rounded-lg hover:bg-gray-100">
+            <button onClick={goBackDetail} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Orqaga">
               <ArrowLeft className="w-5 h-5 text-gray-600" />
             </button>
             <div className="flex-1 min-w-0">
               <h2 className="text-sm font-bold text-gray-800 truncate">{selectedAssignment.title}</h2>
               <p className="text-[11px] text-gray-500">
-                {selectedAssignment.subject} · {selectedAssignment.grade}-sinf ·{' '}
-                {selectedAssignment.created_at ? new Date(selectedAssignment.created_at).toLocaleDateString('uz') : ''}
+                {joinParts([
+                  displaySubject(selectedAssignment.subject),
+                  selectedAssignment.grade ? `${selectedAssignment.grade}-sinf` : '',
+                  selectedAssignment.created_at ? new Date(selectedAssignment.created_at).toLocaleDateString('uz') : '',
+                ], ' · ')}
               </p>
             </div>
           </div>
@@ -419,11 +561,58 @@ export default function TeacherDashboard() {
             </div>
           )}
 
+          {selectedAssignment.lab_experiment && (
+            <div className="bg-cyan-50 rounded-xl p-3 border border-cyan-100 flex items-center gap-3">
+              <span className="text-2xl">{labExp?.icon || '🧪'}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] font-semibold text-cyan-700 uppercase tracking-wide">Virtual laboratoriya</p>
+                <p className="text-sm font-medium text-gray-800 truncate">{labExp?.title || selectedAssignment.lab_experiment}</p>
+              </div>
+            </div>
+          )}
+
           {loadingSubmissions ? (
             <div className="text-center py-8">
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-primary-500" />
               <p className="text-xs text-gray-500 mt-2">Yuklanmoqda...</p>
             </div>
+          ) : selectedAssignment.lab_experiment ? (
+            labResults.length === 0 ? (
+              <div className="bg-white rounded-xl p-8 text-center border border-gray-100">
+                <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-2" />
+                <p className="text-sm text-gray-500">Hali hech kim bajarmagan</p>
+                <p className="text-xs text-gray-400 mt-1">O'quvchilar tajribani laboratoriyada yakunlagach, natijalari shu yerda ko'rinadi.</p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
+                <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-gray-800">Bajarganlar</h3>
+                  <span className="text-xs bg-primary-100 text-primary-700 px-2 py-0.5 rounded-full">{labResults.length}</span>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {labResults.map(r => {
+                    const best = r.best || {}
+                    const lastAt = r.latest?.created_at
+                    return (
+                      <div key={r.student_id} className="px-4 py-3 flex items-center gap-3">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-gray-800 truncate">{r.student_name}</p>
+                          <p className="text-[10px] text-gray-400">
+                            {r.grade}-sinf {r.class_letter || ''} · {r.attempts} urinish · {lastAt ? new Date(lastAt).toLocaleDateString('uz') : ''}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className={`text-sm font-bold ${
+                            best.score >= 4 ? 'text-emerald-600' : best.score === 3 ? 'text-amber-600' : 'text-red-500'
+                          }`}>Baho: {best.score ?? '—'}</p>
+                          <p className="text-[10px] text-gray-400">{best.mistakes ?? 0} xato · {formatDuration(best.duration_sec)}</p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
           ) : assignmentSubmissions.length === 0 ? (
             <div className="bg-white rounded-xl p-8 text-center border border-gray-100">
               <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-2" />
@@ -521,13 +710,16 @@ export default function TeacherDashboard() {
               <div className="flex-1">
                 <p className="text-sm font-bold">Yangi natija!</p>
                 <p className="text-xs text-blue-100">
-                  <span className="font-semibold text-white">{notification.name}</span> {notification.subject} fanidan vazifa tekshirdi
+                  <span className="font-semibold text-white">{notification.name}</span>{' '}
+                  {notification.subject ? `${displaySubject(notification.subject)} fanidan vazifa tekshirdi` : 'vazifa tekshirdi'}
                 </p>
                 <p className="text-xs text-blue-100 mt-0.5">
                   Natija: <span className="font-bold text-white">{notification.score}%</span> ({notification.correct}/{notification.total})
                 </p>
               </div>
-              <button onClick={() => setNotification(null)} className="text-white/60 hover:text-white text-lg">x</button>
+              <button onClick={() => setNotification(null)} className="text-white/60 hover:text-white p-1" aria-label="Yopish">
+                <X className="w-4 h-4" />
+              </button>
             </div>
           </div>
         )}
@@ -543,26 +735,50 @@ export default function TeacherDashboard() {
           <h2 className="text-base font-semibold text-gray-800 mb-3">Dars vaqtida tekshirish</h2>
           <p className="text-xs text-gray-500 mb-3">O'quvchi daftarini suratga olib, AI orqali tekshiring</p>
 
+          <div className="flex items-center gap-2 mb-3">
+            <label htmlFor="check-grade" className="text-xs text-gray-500">Sinf</label>
+            <select id="check-grade" value={checkGrade} onChange={e => setCheckGrade(Number(e.target.value))}
+              disabled={checking}
+              className="px-2 py-1.5 rounded-lg border border-gray-200 text-sm bg-white">
+              {Array.from({ length: 11 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}-sinf</option>)}
+            </select>
+            {teacherSubject && <span className="text-xs text-gray-400">· {displaySubject(teacherSubject)}</span>}
+          </div>
+
           {!capturedImage && !checkResult && (
-            <button onClick={openCamera}
-              className="w-full flex items-center justify-center gap-2 bg-primary-500 text-white py-3 rounded-xl font-semibold hover:bg-primary-600 transition active:scale-95">
-              <Camera className="w-5 h-5" /> Suratga olish
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={openCamera}
+                className="flex items-center justify-center gap-2 bg-primary-500 text-white py-3 rounded-xl font-semibold hover:bg-primary-600 transition active:scale-95">
+                <Camera className="w-5 h-5" /> Suratga olish
+              </button>
+              <button onClick={() => checkGalleryRef.current?.click()}
+                className="flex items-center justify-center gap-2 bg-white border border-primary-200 text-primary-600 py-3 rounded-xl font-semibold hover:bg-primary-50 transition active:scale-95">
+                <Image className="w-5 h-5" /> Galereyadan
+              </button>
+            </div>
           )}
+          <input ref={checkGalleryRef} type="file" accept="image/*" className="hidden"
+            onChange={e => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (f && (!f.type || f.type.startsWith('image/'))) setCapturedImage(f)
+            }} />
 
           {capturedImage && !checkResult && (
             <div className="space-y-3">
               <div className="relative">
-                <img src={URL.createObjectURL(capturedImage)} alt="Captured"
-                  className="w-full rounded-xl border border-gray-200" />
-                <button onClick={() => setCapturedImage(null)}
+                {capturedUrl && (
+                  <img src={capturedUrl} alt="Olingan rasm"
+                    className="w-full max-h-96 object-contain rounded-xl border border-gray-200 bg-gray-50" />
+                )}
+                <button onClick={() => setCapturedImage(null)} aria-label="Rasmni olib tashlash"
                   className="absolute top-2 right-2 bg-black/50 text-white p-1.5 rounded-full">
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <button onClick={handleTeacherCheck} disabled={checking}
                 className="w-full flex items-center justify-center gap-2 bg-success-500 text-white py-3 rounded-xl font-semibold hover:bg-success-600 transition disabled:opacity-50">
-                {checking ? <><Loader2 className="w-5 h-5 animate-spin" /> Tekshirilmoqda...</> : <><BookCheck className="w-5 h-5" /> AI bilan tekshirish</>}
+                {checking ? <><Loader2 className="w-5 h-5 animate-spin" /> Tekshirilmoqda… (15–40 soniya)</> : <><BookCheck className="w-5 h-5" /> AI bilan tekshirish</>}
               </button>
             </div>
           )}
@@ -583,11 +799,16 @@ export default function TeacherDashboard() {
 
                   <div className="space-y-2">
                     {(checkResult.problems || []).map((p, i) => (
-                      <div key={i} className={`p-3 rounded-xl ${p.is_correct ? 'bg-success-50 border border-success-100' : 'bg-danger-50 border border-danger-100'}`}>
+                      <div key={i} className={`p-3 rounded-xl ${p.is_correct ? 'bg-success-50 border border-success-100' : isPartial(p) ? 'bg-accent-50 border border-accent-100' : 'bg-danger-50 border border-danger-100'}`}>
                         <div className="flex items-start gap-2">
-                          <span>{p.is_correct ? '✅' : '❌'}</span>
+                          <span className={isPartial(p) ? 'font-bold text-accent-600' : ''}>{p.is_correct ? '✅' : isPartial(p) ? '½' : '❌'}</span>
                           <div className="flex-1">
-                            <p className="text-sm font-medium text-gray-700">{p.number}-masala: {p.problem_text}</p>
+                            <p className="text-sm font-medium text-gray-700">{p.label || `${p.number ?? i + 1}-masala`}: {p.problem_text}</p>
+                            {String(p.reading_confidence || '').toLowerCase() === 'low' && (
+                              <span className="inline-block mt-1 text-[10px] bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full font-medium">
+                                ✍️ Yozuv noaniq — tasdiqlang
+                              </span>
+                            )}
                             {!p.is_correct && p.correct_answer && (
                               <p className="text-xs text-success-600 mt-1">To'g'ri javob: {p.correct_answer}</p>
                             )}
@@ -630,6 +851,21 @@ export default function TeacherDashboard() {
           <span className="text-white/70 text-xl">→</span>
         </button>
 
+        {/* === VIRTUAL LABORATORIYA === */}
+        <button
+          onClick={() => navigate('/lab')}
+          className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 rounded-xl p-4 text-left hover:shadow-lg transition-all active:scale-[0.98] flex items-center gap-3 mb-1"
+        >
+          <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl flex-shrink-0">
+            🧪
+          </div>
+          <div className="flex-1 min-w-0 text-white">
+            <div className="text-sm font-bold">Virtual laboratoriya</div>
+            <div className="text-xs text-white/80 mt-0.5">Kimyo va fizika tajribalari — qo'l harakati bilan</div>
+          </div>
+          <span className="text-white/70 text-xl">→</span>
+        </button>
+
         {/* === TOPSHIRIQ YUBORISH === */}
         <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between mb-3">
@@ -644,6 +880,36 @@ export default function TeacherDashboard() {
 
           {showNewAssignment && (
             <div className="bg-gray-50 rounded-xl p-3 mb-3 space-y-2">
+              {/* Topshiriq turi */}
+              <div className="grid grid-cols-2 gap-1 bg-gray-200/70 p-1 rounded-lg">
+                {[
+                  { id: 'normal', label: 'Oddiy topshiriq' },
+                  { id: 'lab', label: '🧪 Virtual laboratoriya' },
+                ].map(t => (
+                  <button key={t.id} type="button" onClick={() => changeAssignType(t.id)}
+                    className={`py-1.5 rounded-md text-xs font-medium transition ${
+                      assignType === t.id ? 'bg-white text-primary-600 shadow-sm' : 'text-gray-600 hover:text-gray-800'
+                    }`}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              {assignType === 'lab' && (
+                <div>
+                  <label className="text-xs text-gray-500">Tajriba</label>
+                  <select value={assignLabSlug} onChange={e => applyLabExperiment(e.target.value)}
+                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 text-sm bg-white">
+                    {LAB_SUBJECTS.map(subj => (
+                      <optgroup key={subj.id} label={`${subj.icon} ${subj.title}`}>
+                        {EXPERIMENTS.filter(e => e.subject === subj.id).map(e => (
+                          <option key={e.slug} value={e.slug}>{e.icon} {e.title} · {e.grade}-sinf</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-gray-400 mt-0.5">O'quvchi tajribani 3D laboratoriyada bajaradi, baho avtomatik qo'yiladi.</p>
+                </div>
+              )}
               <div>
                 <input type="text" value={assignTitle} onChange={e => setAssignTitle(e.target.value)}
                   placeholder="Topshiriq nomi (masalan: 5-bob, 3-mashq) *"
@@ -667,11 +933,12 @@ export default function TeacherDashboard() {
                 <div>
                   <label className="text-xs text-gray-500">Fan</label>
                   <input type="text" value={assignSubject} onChange={e => setAssignSubject(e.target.value)}
-                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 text-sm" />
+                    readOnly={assignType === 'lab'}
+                    className={`w-full px-2 py-1.5 rounded-lg border border-gray-200 text-sm ${assignType === 'lab' ? 'bg-gray-100 text-gray-500' : ''}`} />
                 </div>
               </div>
-              {/* Rasm/fayl yuklash */}
-              <div>
+              {/* Rasm/fayl yuklash (laboratoriya topshirig'ida kerak emas) */}
+              {assignType !== 'lab' && <div>
                 <label className="text-xs text-gray-500 mb-1 block">Rasm yoki fayl (ixtiyoriy)</label>
                 <input ref={assignImageRef} type="file" accept="image/*,application/pdf"
                   onChange={e => setAssignImage(e.target.files?.[0] || null)}
@@ -683,7 +950,7 @@ export default function TeacherDashboard() {
                       className="text-xs text-red-500">O'chirish</button>
                   </div>
                 )}
-              </div>
+              </div>}
               <div className="flex gap-2">
                 <button onClick={() => { setShowNewAssignment(false); setAssignImage(null) }}
                   className="flex-1 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-100">Bekor</button>
@@ -708,7 +975,12 @@ export default function TeacherDashboard() {
                         <button onClick={() => openAssignmentDetail(a)} className="flex-1 min-w-0 text-left">
                           <p className="text-sm font-medium text-gray-700 truncate">{a.title}</p>
                           {a.description && <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{a.description}</p>}
-                          <p className="text-[10px] text-gray-400 mt-1">{a.grade}-sinf | {a.subject}</p>
+                          <p className="text-[10px] text-gray-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                            {a.lab_experiment && (
+                              <span className="bg-cyan-100 text-cyan-700 px-1.5 py-0.5 rounded font-medium">🧪 Laboratoriya</span>
+                            )}
+                            <span>{joinParts([a.grade ? `${a.grade}-sinf` : '', displaySubject(a.subject)])}</span>
+                          </p>
                         </button>
                         <div className="flex items-center gap-1 shrink-0">
                           <button onClick={() => openAssignmentDetail(a)} className="p-1 text-primary-500 hover:bg-primary-50 rounded" title="Natijalarni ko'rish">
@@ -728,6 +1000,15 @@ export default function TeacherDashboard() {
         </div>
 
         {/* Statistika */}
+        {loading ? (
+          <div className="space-y-3" aria-busy="true" aria-label="Yuklanmoqda">
+            <div className="grid grid-cols-2 gap-3">
+              {[0, 1, 2, 3].map(i => <SkeletonBlock key={i} className="h-[72px]" />)}
+            </div>
+            <SkeletonBlock className="h-40" />
+            <SkeletonBlock className="h-56" />
+          </div>
+        ) : (<>
         <div className="grid grid-cols-2 gap-3">
           <StatCard icon={Users} title="O'quvchilar" value={totalStudents} color="blue" />
           <StatCard icon={BookCheck} title="Bugun" value={`${globalStats?.today_submissions || 0} ta`} color="green" />
@@ -800,7 +1081,7 @@ export default function TeacherDashboard() {
             <p className="text-sm text-gray-400 text-center py-4">Hali o'quvchi ro'yxatdan o'tmagan</p>
           ) : (
             <div className="space-y-2">
-              {students.sort((a, b) => (b.avg_score || 0) - (a.avg_score || 0)).map(s => (
+              {sortedStudents.map(s => (
                 <Link key={s.id} to={`/teacher/student/${s.telegram_id}`}
                   className="flex items-center justify-between p-2.5 rounded-lg border border-gray-100 hover:bg-blue-50/30 transition block">
                   <div className="flex items-center gap-2">
@@ -808,7 +1089,9 @@ export default function TeacherDashboard() {
                       alt="" className="w-8 h-8 rounded-full object-cover" />
                     <div>
                       <p className="text-sm font-medium text-gray-700">{s.full_name}</p>
-                      <p className="text-[10px] text-gray-400">{s.grade}-sinf | {s.subject} | {s.submission_count || 0} tekshiruv</p>
+                      <p className="text-[10px] text-gray-400">
+                        {joinParts([s.grade ? `${s.grade}-sinf` : '', displaySubject(s.subject), `${s.submission_count || 0} tekshiruv`])}
+                      </p>
                     </div>
                   </div>
                   <span className={`text-sm font-bold ${
@@ -853,17 +1136,19 @@ export default function TeacherDashboard() {
         {topicErrors.length > 0 && (
           <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
             <h2 className="text-base font-semibold text-gray-800 mb-3">Mavzu bo'yicha xatolar</h2>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={topicErrors}>
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={topicErrors} margin={{ top: 4, right: 4, left: -16, bottom: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="topic" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <XAxis dataKey="topic" interval={0} angle={-30} textAnchor="end" height={64}
+                  tick={{ fontSize: 10 }} tickFormatter={shortTick} />
+                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                 <Tooltip />
                 <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} name="Xatolar" />
               </BarChart>
             </ResponsiveContainer>
           </div>
         )}
+        </>)}
       </div>
       {showExitRating && <RatingModal onClose={() => { setShowExitRating(false); doExit() }} />}
     </div>

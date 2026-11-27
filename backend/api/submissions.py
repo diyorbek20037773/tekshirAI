@@ -2,7 +2,7 @@
 
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, desc, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +14,7 @@ from backend.schemas.submission import SubmissionResponse, SubmissionListRespons
 
 
 class ScoreUpdate(BaseModel):
-    score: float
+    score: float = Field(ge=0, le=100)  # score is a percentage
 
 router = APIRouter(prefix="/api/submissions", tags=["submissions"])
 

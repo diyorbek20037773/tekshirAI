@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { ArrowLeft, BookCheck, Target, AlertCircle, Compass, Star, Lightbulb, GraduationCap, RefreshCw, Edit3, Download, Check, X, Image } from 'lucide-react'
 import { jsPDF } from 'jspdf'
+import { displaySubject } from '../../components/subject'
 
 function SubmissionCard({ sub, studentName }) {
   const [showImage, setShowImage] = useState(false)
@@ -9,8 +10,38 @@ function SubmissionCard({ sub, studentName }) {
   const [newScore, setNewScore] = useState(sub.score || 0)
   const [currentScore, setCurrentScore] = useState(sub.score || 0)
   const [saving, setSaving] = useState(false)
+  // List comes without images (include_images=false); the photo is fetched on demand
+  const [imageUrl, setImageUrl] = useState(sub.image_url || null)
+  const [imageLoading, setImageLoading] = useState(false)
+  const [imageError, setImageError] = useState('')
 
-  const hasImage = sub.image_url && sub.image_url.startsWith('data:image')
+  const hasImage = sub.has_image ?? !!(sub.image_url && sub.image_url.startsWith('data:image'))
+
+  const loadImage = async () => {
+    if (imageUrl) return imageUrl
+    setImageLoading(true)
+    setImageError('')
+    try {
+      const r = await fetch(`/api/users/submission/${sub.id}/image`)
+      const data = r.ok ? await r.json() : null
+      if (data?.image_url) {
+        setImageUrl(data.image_url)
+        return data.image_url
+      }
+      setImageError("Rasmni yuklab bo'lmadi.")
+    } catch {
+      setImageError("Server bilan aloqa yo'q.")
+    } finally {
+      setImageLoading(false)
+    }
+    return null
+  }
+
+  const toggleImage = async () => {
+    if (showImage) { setShowImage(false); return }
+    const url = await loadImage()
+    if (url) setShowImage(true)
+  }
 
   const handleSaveScore = async () => {
     setSaving(true)
@@ -25,7 +56,8 @@ function SubmissionCard({ sub, studentName }) {
     setSaving(false)
   }
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
+    const img = hasImage ? await loadImage() : null
     const doc = new jsPDF()
     let y = 20
 
@@ -33,7 +65,7 @@ function SubmissionCard({ sub, studentName }) {
     doc.text('TekshirAI — Uyga vazifa natijasi', 20, y); y += 12
     doc.setFontSize(11)
     doc.text(`O'quvchi: ${studentName}`, 20, y); y += 7
-    doc.text(`Fan: ${sub.subject}`, 20, y); y += 7
+    doc.text(`Fan: ${displaySubject(sub.subject, '-')}`, 20, y); y += 7
     doc.text(`Sana: ${sub.created_at ? new Date(sub.created_at).toLocaleString('uz') : ''}`, 20, y); y += 7
     doc.text(`Baho: ${currentScore}%  (${sub.correct_count}/${sub.total_problems} to'g'ri)`, 20, y); y += 12
 
@@ -43,7 +75,7 @@ function SubmissionCard({ sub, studentName }) {
       doc.setFontSize(10)
       sub.ai_result.problems.forEach(p => {
         if (y > 270) { doc.addPage(); y = 20 }
-        const status = p.is_correct ? '[TO\'G\'RI]' : '[XATO]'
+        const status = p.is_correct ? '[TO\'G\'RI]' : p.score === 0.5 ? '[QISMAN]' : '[XATO]'
         doc.text(`${p.number}. ${status} ${(p.problem_text || '').slice(0, 70)}`, 20, y); y += 6
         if (!p.is_correct && p.error_explanation) {
           doc.text(`   Izoh: ${(p.error_explanation || '').slice(0, 80)}`, 20, y); y += 6
@@ -58,16 +90,16 @@ function SubmissionCard({ sub, studentName }) {
     }
 
     // Rasm qo'shish
-    if (hasImage) {
+    if (img && img.startsWith('data:image')) {
       try {
         doc.addPage()
         doc.setFontSize(13)
         doc.text('Uyga vazifa rasmi:', 20, 20)
-        doc.addImage(sub.image_url, 'JPEG', 20, 30, 170, 0)
-      } catch {}
+        doc.addImage(img, 'JPEG', 20, 30, 170, 0)
+      } catch { /* image could not be embedded — the PDF still has the text part */ }
     }
 
-    doc.save(`${studentName}_${sub.subject}_${sub.id.slice(0, 8)}.pdf`)
+    doc.save(`${studentName}_${sub.subject || 'fan'}_${String(sub.id).slice(0, 8)}.pdf`)
   }
 
   return (
@@ -75,7 +107,7 @@ function SubmissionCard({ sub, studentName }) {
       {/* Header: fan, sana, baho, tugmalar */}
       <div className="flex items-center justify-between mb-3">
         <div>
-          <p className="text-sm font-semibold text-gray-800">{sub.subject}</p>
+          <p className="text-sm font-semibold text-gray-800">{displaySubject(sub.subject, "Fan ko'rsatilmagan")}</p>
           <p className="text-xs text-gray-400">{sub.created_at ? new Date(sub.created_at).toLocaleString('uz') : ''}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -106,12 +138,13 @@ function SubmissionCard({ sub, studentName }) {
       {/* Uyga vazifa rasmi */}
       {hasImage && (
         <div className="mb-3">
-          <button onClick={() => setShowImage(!showImage)}
-            className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800">
-            <Image className="w-3 h-3" /> {showImage ? 'Rasmni yashirish' : 'Rasmni ko\'rish'}
+          <button onClick={toggleImage} disabled={imageLoading}
+            className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 disabled:opacity-60">
+            <Image className="w-3 h-3" /> {imageLoading ? 'Yuklanmoqda…' : showImage ? 'Rasmni yashirish' : "Rasmni ko'rish"}
           </button>
-          {showImage && (
-            <img src={sub.image_url} alt="Uyga vazifa" className="mt-2 rounded-lg border border-gray-200 max-h-64 w-full object-contain bg-gray-50" />
+          {imageError && <p className="text-[11px] text-danger-500 mt-1">{imageError}</p>}
+          {showImage && imageUrl && (
+            <img src={imageUrl} alt="Uyga vazifa" className="mt-2 rounded-lg border border-gray-200 max-h-64 w-full object-contain bg-gray-50" />
           )}
         </div>
       )}
@@ -121,9 +154,14 @@ function SubmissionCard({ sub, studentName }) {
         <div className="space-y-1 mb-2">
           {sub.ai_result.problems.map((p, i) => (
             <div key={i} className={`text-xs px-2 py-1.5 rounded ${
-              p.is_correct ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-700'
+              p.is_correct ? 'bg-success-50 text-success-700'
+                : p.score === 0.5 ? 'bg-accent-50 text-accent-700'
+                : 'bg-danger-50 text-danger-700'
             }`}>
-              {p.is_correct ? '✅' : '❌'} {p.number}-masala: {p.problem_text?.slice(0, 60)}
+              {p.is_correct ? '✅' : p.score === 0.5 ? '½' : '❌'} {p.number}-masala: {p.problem_text?.slice(0, 60)}
+              {p.reading_confidence === 'low' && (
+                <span className="ml-1 inline-block text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">Yozuv noaniq — tasdiqlang</span>
+              )}
               {!p.is_correct && p.error_explanation && (
                 <span className="block text-danger-600 mt-0.5">💡 {p.error_explanation}</span>
               )}
@@ -247,9 +285,10 @@ export default function TeacherStudent() {
   }
 
   useEffect(() => {
-    fetch(`/api/users/student/${id}/submissions`)
-      .then(r => r.json())
-      .then(data => setRealData(data))
+    fetch(`/api/users/student/${id}/submissions?include_images=false`)
+      .then(r => (r.ok ? r.json() : null))
+      // 404 / error bodies have no `student` — treat them as "not found" instead of crashing
+      .then(data => setRealData(data?.student ? data : null))
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [id])
@@ -271,7 +310,8 @@ export default function TeacherStudent() {
     )
   }
 
-  const { student, submissions } = realData
+  const student = realData.student
+  const submissions = Array.isArray(realData.submissions) ? realData.submissions : []
   const avgScore = submissions.length > 0
     ? Math.round(submissions.reduce((a, s) => a + (s.score || 0), 0) / submissions.length)
     : 0

@@ -1,13 +1,15 @@
-"""O'quvchi 'Tushuntir' tugmasini bosganda — batafsil tushuntirish."""
+"""O'quvchi 'Tushuntir' tugmasini bosganda — batafsil tushuntirish (yangi xabar sifatida)."""
 
 import logging
 from telegram import Update, CallbackQuery
+from telegram.constants import ChatAction
 from telegram.ext import ContextTypes
 from sqlalchemy import select
 
 from backend.database import async_session
 from backend.models.submission import Submission
 from backend.services.gemini_service import GeminiService
+from backend.bot.utils import esc, send_html, find_problem, parse_uuid, problem_label, ai_failure_messages
 
 logger = logging.getLogger(__name__)
 
@@ -15,64 +17,59 @@ gemini = GeminiService()
 
 
 async def handle_explain_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Inline tugma bosilganda — masalani batafsil tushuntirish."""
-    query: CallbackQuery = update.callback_query
-    await query.answer()
+    """Inline tugma bosilganda — masalani batafsil tushuntirish.
 
-    # callback_data: "explain_{submission_id}_{problem_number}"
-    parts = query.data.split("_")
-    if len(parts) != 3:
+    The original result message and its keyboard stay untouched; the
+    explanation is sent as a new message (split into chunks if long).
+    """
+    query: CallbackQuery = update.callback_query
+
+    # callback_data: "explain_{submission_id}_{problem_token}"
+    parts = (query.data or "").split("_", 2)
+    submission_uuid = parse_uuid(parts[1]) if len(parts) == 3 else None
+    token = parts[2] if len(parts) == 3 else ""
+    if submission_uuid is None or not token:
+        await query.answer("Tugma eskirgan. Rasmni qayta yuboring.", show_alert=True)
         return
 
-    submission_id = parts[1]
-    problem_number = int(parts[2])
-
-    await query.edit_message_text(
-        query.message.text + "\n\n⏳ _Tushuntirish tayyorlanmoqda..._",
-        parse_mode="Markdown"
-    )
+    await query.answer("⏳ Tushuntirish tayyorlanmoqda...")
+    message = query.message
 
     # Submission dan masala ma'lumotlarini olish
     async with async_session() as session:
         result = await session.execute(
-            select(Submission).where(Submission.id == submission_id)
+            select(Submission).where(Submission.id == submission_uuid)
         )
         submission = result.scalar_one_or_none()
+        ai_result = submission.ai_result if submission else None
 
-        if not submission or not submission.ai_result:
-            await query.edit_message_text("❌ Ma'lumot topilmadi")
-            return
+    if not ai_result:
+        await message.reply_text("❌ Bu tekshiruv ma'lumotlari topilmadi. Rasmni qayta yuboring.")
+        return
 
-        # Kerakli masalani topish
-        problem_data = None
-        for p in submission.ai_result.get("problems", []):
-            if p.get("number") == problem_number:
-                problem_data = p
-                break
-
-        if not problem_data:
-            await query.edit_message_text("❌ Masala topilmadi")
-            return
-
-    # Gemini dan batafsil tushuntirish olish
-    explanation = await gemini.explain_further(
-        problem_data=problem_data,
-        student_question=""
-    )
-
-    # Original xabar + tushuntirish
-    original_text = query.message.text
-    if "⏳ _Tushuntirish tayyorlanmoqda..._" in original_text:
-        original_text = original_text.replace("⏳ _Tushuntirish tayyorlanmoqda..._", "")
-
-    text = original_text + f"\n\n📖 *{problem_number}-masala tushuntirishi:*\n\n{explanation}"
-
-    # Xabar uzunligini tekshirish (Telegram limiti 4096)
-    if len(text) > 4000:
-        text = text[:3950] + "\n\n_(davomi qisqartirildi)_"
+    problem_data = find_problem(ai_result.get("problems"), token)
+    if not problem_data:
+        await message.reply_text("❌ Masala topilmadi. Rasmni qayta yuboring.")
+        return
 
     try:
-        await query.edit_message_text(text, parse_mode="Markdown")
+        await context.bot.send_chat_action(chat_id=message.chat_id, action=ChatAction.TYPING)
     except Exception:
-        # Markdown xatosi bo'lsa, oddiy matn
-        await query.edit_message_text(text)
+        pass
+
+    try:
+        explanation = await gemini.explain_further(problem_data=problem_data, student_question="")
+    except Exception as e:
+        logger.error(f"Tushuntirish xatosi: {e}", exc_info=True)
+        explanation = ""
+
+    if not explanation or explanation in ai_failure_messages():
+        await message.reply_text(
+            "❌ " + (explanation or "Tushuntirish tayyorlab bo'lmadi.")
+            + "\nBirozdan so'ng tugmani qayta bosing."
+        )
+        return
+
+    number = esc(problem_label(problem_data, token))
+    text = f"📖 <b>{number}-masala tushuntirishi:</b>\n\n{esc(explanation)}"
+    await send_html(text, send=message.reply_text)

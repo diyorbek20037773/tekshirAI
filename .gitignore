@@ -55,3 +55,6 @@ frontend/public/lesson-models/
 
 # Local env
 .env
+
+# MediaPipe WASM — node_modules dan build vaqtida ko'chiriladi (scripts/copy-mediapipe.mjs)
+frontend/public/mediapipe/wasm/

@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Users, GraduationCap, UserCheck, Building2, TrendingUp,
   BarChart3, Calendar, RefreshCw, BookOpen
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -28,23 +29,20 @@ export default function DashboardPage({ adminId }: Props) {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchStats = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/stats`, {
-        headers: { 'X-Admin-Token': adminId },
-      });
-      if (res.ok) setStats(await res.json());
-    } catch (err) {
-      console.error(err);
-    }
-    setLoading(false);
-  };
+  // State is set only in promise callbacks (react-hooks/set-state-in-effect)
+  const fetchStats = useCallback(() => {
+    fetch(`${API_BASE}/api/admin/stats`, { headers: { 'X-Admin-Token': adminId } })
+      .then(res => (res.ok ? res.json() : null))
+      .then((data: AdminStats | null) => { if (data) setStats(data); })
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
+  }, [adminId]);
 
   useEffect(() => {
     fetchStats();
     const interval = setInterval(fetchStats, 30000);
     return () => clearInterval(interval);
-  }, [adminId]);
+  }, [fetchStats]);
 
   if (loading) return (
     <div className="flex-1 flex items-center justify-center">
@@ -64,10 +62,10 @@ export default function DashboardPage({ adminId }: Props) {
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-8 py-6">
+      <div className="bg-white border-b border-slate-200 px-4 py-4 sm:px-8 sm:py-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">Dashboard</h1>
+            <h1 className="text-2xl font-bold text-slate-800">Bosh sahifa</h1>
             <p className="text-slate-500 text-sm mt-1">Real vaqtda statistika</p>
           </div>
           <button onClick={fetchStats} className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition text-sm font-medium">
@@ -76,7 +74,7 @@ export default function DashboardPage({ adminId }: Props) {
         </div>
       </div>
 
-      <div className="p-8 space-y-8">
+      <div className="p-4 sm:p-8 space-y-6 sm:space-y-8">
         {/* KPI kartlar */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <KPICard icon={Users} label="Jami foydalanuvchilar" value={stats.total_users} color="blue" />
@@ -179,7 +177,7 @@ function roleLabel(role: string) {
   return labels[role] || role;
 }
 
-function KPICard({ icon: Icon, label, value, color }: { icon: any; label: string; value: number; color: string }) {
+function KPICard({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: number; color: string }) {
   const colors: Record<string, string> = {
     blue: 'bg-blue-50 text-blue-700 border-blue-200',
     green: 'bg-green-50 text-green-700 border-green-200',

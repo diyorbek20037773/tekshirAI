@@ -28,6 +28,7 @@ class AssignmentCreate(BaseModel):
     subject: str
     grade: int
     due_date: str | None = None  # ISO format
+    lab_experiment: str | None = None  # virtual laboratoriya tajribasi slug'i
 
 
 class AssignmentResponse(BaseModel):
@@ -73,6 +74,7 @@ async def create_assignment(
         subject=data.subject,
         grade=data.grade,
         due_date=due,
+        lab_experiment=_valid_lab_experiment(data.lab_experiment),
     )
     db.add(assignment)
     await db.flush()
@@ -370,4 +372,11 @@ def _assignment_to_dict(a: Assignment, teacher_name: str) -> dict:
         "image_url": a.image_url,
         "due_date": a.due_date.isoformat() if a.due_date else None,
         "created_at": a.created_at.isoformat() if a.created_at else None,
+        "lab_experiment": a.lab_experiment,
     }
+
+
+def _valid_lab_experiment(slug: str | None) -> str | None:
+    """Faqat ma'lum tajribalar qabul qilinadi (noma'lum slug — oddiy topshiriq)."""
+    from backend.api.lab import LAB_EXPERIMENTS
+    return slug if slug in LAB_EXPERIMENTS else None

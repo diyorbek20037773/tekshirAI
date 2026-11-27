@@ -1,7 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import { Send, MessageCircle, Loader2 } from 'lucide-react'
+import Markdown from './Markdown'
 
-export default function AiChat({ telegramId, submissionId, problemNumber, topic }) {
+// seedMessage — optional question sent automatically once on mount
+// (used by the "AI'dan so'rash" button on a wrong problem; parent remounts via `key`).
+export default function AiChat({ telegramId, submissionId, problemNumber, topic, seedMessage, title }) {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
@@ -44,8 +47,8 @@ export default function AiChat({ telegramId, submissionId, problemNumber, topic 
         }),
       })
 
-      const data = await res.json()
-      setMessages([...updated, { role: 'ai', text: data.reply || 'Javob olib bo\'lmadi' }])
+      const data = await res.json().catch(() => ({}))
+      setMessages([...updated, { role: 'ai', text: data.reply || 'Javob olib bo\'lmadi. Qayta urinib ko\'ring.' }])
       if (data.suggestions?.length) setSuggestions(data.suggestions)
     } catch {
       setMessages([...updated, { role: 'ai', text: 'Server bilan aloqa yo\'q. Qayta urinib ko\'ring.' }])
@@ -54,12 +57,22 @@ export default function AiChat({ telegramId, submissionId, problemNumber, topic 
     }
   }
 
+  // Auto-send the seed question once (guard against StrictMode double effects)
+  const seedSent = useRef(false)
+  useEffect(() => {
+    if (seedMessage && !seedSent.current) {
+      seedSent.current = true
+      sendMessage(seedMessage)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedMessage])
+
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       {/* Header */}
       <div className="bg-primary-500 px-4 py-3 flex items-center gap-2">
         <MessageCircle className="w-5 h-5 text-white" />
-        <span className="text-sm font-semibold text-white">AI o'qituvchi</span>
+        <span className="text-sm font-semibold text-white truncate">{title || "AI o'qituvchi"}</span>
       </div>
 
       {/* Xabarlar */}
@@ -80,7 +93,9 @@ export default function AiChat({ telegramId, submissionId, problemNumber, topic 
                 : 'bg-white border border-gray-200 text-gray-700 rounded-bl-md shadow-sm'
             }`}>
               {msg.role === 'ai' && <span className="text-[10px] text-primary-500 font-semibold block mb-1">🤖 AI o'qituvchi</span>}
-              <p className="whitespace-pre-wrap">{msg.text}</p>
+              {msg.role === 'ai'
+                ? <Markdown text={msg.text} />
+                : <p className="whitespace-pre-wrap break-words">{msg.text}</p>}
             </div>
           </div>
         ))}

@@ -11,6 +11,24 @@ type SortKey = 'ortacha_ball' | 'davomat_foizi' | 'maktablar_soni' | 'oquvchilar
 
 const MEDAL = ['text-yellow-500', 'text-slate-400', 'text-amber-600'];
 
+// Defined at module level: a component created inside render remounts on every render
+function SortHeader({ label, field, sortKey, onSort }: {
+  label: string;
+  field: SortKey;
+  sortKey: SortKey;
+  onSort: (key: SortKey) => void;
+}) {
+  return (
+    <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer hover:text-blue-600 select-none whitespace-nowrap"
+        onClick={() => onSort(field)}>
+      <span className="flex items-center gap-1">
+        {label}
+        <ArrowUpDown size={10} className={sortKey === field ? 'text-blue-600' : 'text-slate-300'} />
+      </span>
+    </th>
+  );
+}
+
 export default function ReytingPage() {
   const viloyatlar = useMemo(() => generateViloyatStats(), []);
   const [sortKey, setSortKey] = useState<SortKey>('ortacha_ball');
@@ -30,16 +48,6 @@ export default function ReytingPage() {
     if (sortKey === key) setSortAsc(!sortAsc);
     else { setSortKey(key); setSortAsc(false); }
   };
-
-  const SortHeader = ({ label, field }: { label: string; field: SortKey }) => (
-    <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer hover:text-blue-600 select-none whitespace-nowrap"
-        onClick={() => handleSort(field)}>
-      <span className="flex items-center gap-1">
-        {label}
-        <ArrowUpDown size={10} className={sortKey === field ? 'text-blue-600' : 'text-slate-300'} />
-      </span>
-    </th>
-  );
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -128,11 +136,11 @@ export default function ReytingPage() {
                 <tr>
                   <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase w-6 sm:w-8">#</th>
                   <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase">Viloyat</th>
-                  <SortHeader label="Maktab" field="maktablar_soni" />
-                  <SortHeader label="O'quvchi" field="oquvchilar_soni" />
-                  <SortHeader label="Ball" field="ortacha_ball" />
-                  <SortHeader label="Dav." field="davomat_foizi" />
-                  <SortHeader label="AI" field="ai_tekshiruvlar" />
+                  <SortHeader label="Maktab" field="maktablar_soni" sortKey={sortKey} onSort={handleSort} />
+                  <SortHeader label="O'quvchi" field="oquvchilar_soni" sortKey={sortKey} onSort={handleSort} />
+                  <SortHeader label="Ball" field="ortacha_ball" sortKey={sortKey} onSort={handleSort} />
+                  <SortHeader label="Dav." field="davomat_foizi" sortKey={sortKey} onSort={handleSort} />
+                  <SortHeader label="AI" field="ai_tekshiruvlar" sortKey={sortKey} onSort={handleSort} />
                   <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase">Sifat</th>
                 </tr>
               </thead>

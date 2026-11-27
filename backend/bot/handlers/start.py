@@ -12,6 +12,7 @@ from telegram.ext import ContextTypes
 from backend.database import async_session
 from backend.models.user import User
 from sqlalchemy import select
+from backend.bot.utils import esc
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ def _mini_app_keyboard():
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Foydalanuvchi /start bosganda."""
     user = update.effective_user
-    name = user.first_name or "do'stim"
+    name = esc(user.first_name or "do'stim")
     telegram_id = user.id
 
     # DB da foydalanuvchi bormi tekshirish
@@ -49,29 +50,29 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if existing_user:
         # MAVJUD user — to'g'ridan-to'g'ri mini app
         await update.message.reply_text(
-            f"👋 Salom, *{name}*! Xush kelibsiz!\n\n"
+            f"👋 Salom, <b>{name}</b>! Xush kelibsiz!\n\n"
             f"👇 Ilovani ochish uchun tugmani bosing:",
-            parse_mode="Markdown",
+            parse_mode="HTML",
             reply_markup=_mini_app_keyboard(),
         )
     else:
         # YANGI user — rozilik so'rash
         text = (
             f"Salom, {name}! 👋\n\n"
-            f"🎓 *TekshirAI* — sun'iy intellekt asosida uyga vazifalarni tekshiruvchi\n\n"
+            f"🎓 <b>TekshirAI</b> — sun'iy intellekt asosida uyga vazifalarni tekshiruvchi\n\n"
             f"📸 Daftaringizni suratga oling\n"
             f"🤖 AI har bir masalani tekshiradi\n"
             f"📝 Xatolarni o'zbek tilida tushuntiradi\n\n"
             f"Davom etish uchun shaxsiy ma'lumotlaringizdan foydalanishga "
             f"rozilik bildiring.\n\n"
-            f"_Ma'lumotlaringiz himoyalangan va faqat tizim ichida ishlatiladi._"
+            f"<i>Ma'lumotlaringiz himoyalangan va faqat tizim ichida ishlatiladi.</i>"
         )
         keyboard = InlineKeyboardMarkup([
             [InlineKeyboardButton("✅ Roziman", callback_data="consent_agree")],
         ])
         await update.message.reply_text(
             text,
-            parse_mode="Markdown",
+            parse_mode="HTML",
             reply_markup=keyboard,
         )
 
@@ -135,7 +136,7 @@ async def handle_contact(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Telefon raqamni context da saqlash (keyingi register uchun)
     context.user_data["phone_number"] = phone
 
-    name = user.first_name or "do'stim"
+    name = esc(user.first_name or "do'stim")
 
     await update.message.reply_text(
         "✅ Telefon raqamingiz qabul qilindi!",
@@ -143,12 +144,12 @@ async def handle_contact(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     await update.message.reply_text(
-        f"🎓 *{name}, TekshirAI ga xush kelibsiz!*\n\n"
+        f"🎓 <b>{name}, TekshirAI ga xush kelibsiz!</b>\n\n"
         f"📸 Daftaringizni suratga oling\n"
         f"🤖 AI har bir masalani tekshiradi\n"
         f"📝 Xatolarni o'zbek tilida tushuntiradi\n"
         f"🎮 XP, darajalar va nishonlar yig'ing!\n\n"
         f"👇 Boshlash uchun tugmani bosing:",
-        parse_mode="Markdown",
+        parse_mode="HTML",
         reply_markup=_mini_app_keyboard(),
     )

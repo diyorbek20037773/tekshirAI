@@ -1,0 +1,94 @@
+/* Virtual laboratoriya — 3D ichidagi yorliqlar va HUD paneli uchun umumiy stillar */
+
+.lab-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #dfe7f1;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #e2e8f0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.lab-panel {
+  background: rgba(8, 18, 36, 0.78);
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(2, 8, 23, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.lab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lab-btn:hover { background: rgba(51, 65, 85, 0.95); border-color: rgba(125, 211, 252, 0.5); }
+.lab-btn:active { transform: scale(0.97); }
+.lab-btn:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.lab-btn--primary { background: linear-gradient(135deg, #0891b2, #2563eb); border-color: transparent; color: #fff; }
+.lab-btn--primary:hover { background: linear-gradient(135deg, #06b6d4, #3b82f6); }
+.lab-btn--warn { background: rgba(127, 29, 29, 0.75); border-color: rgba(248, 113, 113, 0.4); }
+.lab-btn--on { background: rgba(8, 145, 178, 0.35); border-color: rgba(103, 232, 249, 0.6); color: #cffafe; }
+.lab-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* 3D sahna ichidagi yorliqlar (drei <Html>) */
+.lab-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font: 700 11px "Inter", "Segoe UI", system-ui, sans-serif;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.lab-chip--hot { background: rgba(202, 138, 4, 0.92); border-color: #fde047; color: #111827; }
+
+.lab-flask-chip {
+  display: flex;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font: 700 10.5px "Consolas", "Courier New", monospace;
+  color: #e0f2fe;
+  background: rgba(8, 47, 73, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  white-space: nowrap;
+}
+.lab-flask-chip .hot { color: #fda4af; }
+
+.lab-step { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; font-size: 12px; line-height: 1.35; }
+.lab-step--active { background: rgba(14, 165, 233, 0.16); border: 1px solid rgba(56, 189, 248, 0.35); }
+.lab-step--done { color: #86efac; }
+.lab-step--todo { color: rgba(226, 232, 240, 0.55); }
+
+.lab-teacher-enter { animation: labPop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@keyframes labPop { from { transform: translateY(8px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.lab-shake { animation: labShake 0.4s; }
+@keyframes labShake { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-teacher-enter, .lab-shake { animation: none; }
+}
+
+.lab-scroll::-webkit-scrollbar { width: 6px; }
+.lab-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 6px; }
+
+/* Robot gapirayotganda — og'iz va antenna "pulsatsiyasi" */
+.lab-robot-speaking { animation: labTalk 0.32s ease-in-out infinite alternate; transform-origin: 50% 80%; }
+@keyframes labTalk { from { transform: scale(1); } to { transform: scale(1.06) translateY(-1px); } }
+@media (prefers-reduced-motion: reduce) { .lab-robot-speaking { animation: none; } }

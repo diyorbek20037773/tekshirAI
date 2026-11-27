@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Star, RefreshCw, Pencil, Trash2, X, Check, Image } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -42,25 +42,24 @@ export default function FoydalanuvchilarPage({ adminId }: Props) {
 
   const headers = { 'X-Admin-Token': adminId };
 
-  const fetchData = async () => {
-    try {
-      const roleParam = roleFilter ? `?role=${roleFilter}` : '';
-      const [usersRes, ratingsRes] = await Promise.all([
-        fetch(`${API_BASE}/api/admin/users${roleParam}`, { headers }),
-        fetch(`${API_BASE}/api/admin/ratings`, { headers }),
-      ]);
-      if (usersRes.ok) setUsers(await usersRes.json());
-      if (ratingsRes.ok) setRatings(await ratingsRes.json());
-    } catch (err) {
-      console.error(err);
-    }
-    setLoading(false);
-  };
+  const fetchData = useCallback(() => {
+    const h = { 'X-Admin-Token': adminId };
+    const roleParam = roleFilter ? `?role=${roleFilter}` : '';
+    Promise.all([
+      fetch(`${API_BASE}/api/admin/users${roleParam}`, { headers: h }).then(r => (r.ok ? r.json() : null)),
+      fetch(`${API_BASE}/api/admin/ratings`, { headers: h }).then(r => (r.ok ? r.json() : null)),
+    ])
+      .then(([usersData, ratingsData]: [UserData[] | null, RatingData | null]) => {
+        if (usersData) setUsers(usersData);
+        if (ratingsData) setRatings(ratingsData);
+      })
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
+  }, [roleFilter, adminId]);
 
   useEffect(() => {
-    setLoading(true);
     fetchData();
-  }, [roleFilter, adminId]);
+  }, [fetchData]);
 
   const startEdit = (user: UserData) => {
     setEditingUser(user);
@@ -136,7 +135,7 @@ export default function FoydalanuvchilarPage({ adminId }: Props) {
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-8 py-6">
+      <div className="bg-white border-b border-slate-200 px-4 py-4 sm:px-8 sm:py-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-800">Foydalanuvchilar</h1>
@@ -148,7 +147,7 @@ export default function FoydalanuvchilarPage({ adminId }: Props) {
         </div>
       </div>
 
-      <div className="p-8 space-y-6">
+      <div className="p-4 sm:p-8 space-y-6">
         {/* Mini App baholari */}
         {ratings && ratings.total > 0 && (
           <div className="bg-white rounded-2xl border border-slate-200 p-6">
@@ -191,7 +190,7 @@ export default function FoydalanuvchilarPage({ adminId }: Props) {
             </h3>
             <select
               value={roleFilter}
-              onChange={e => setRoleFilter(e.target.value)}
+              onChange={e => { setLoading(true); setRoleFilter(e.target.value); }}
               className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">Barcha rollar</option>

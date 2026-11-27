@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Users, GraduationCap, BookOpen, TrendingUp, BarChart3, LogOut, RefreshCw } from 'lucide-react'
-import { browserLogout } from '../../utils/session'
+import { browserLogout, isBrowserMode } from '../../utils/session'
+import { displaySubject } from '../../components/subject'
 import RatingModal from '../../components/RatingModal'
 import PullToRefresh from '../../components/PullToRefresh'
 
@@ -44,8 +45,10 @@ export default function DirectorDashboard() {
 
   useEffect(() => { fetchData() }, [])
 
-  // Orqaga — rol menyusiga qaytish
+  // Orqaga — rol menyusiga qaytish (faqat Telegram Mini App ichida).
+  // Brauzerda history'ni o'g'irlamaymiz: Back tugmasi odatdagidek ishlaydi.
   useEffect(() => {
+    if (isBrowserMode()) return
     window.history.pushState(null, '', window.location.href)
     const handlePopState = () => {
       sessionStorage.setItem('showRoleMenu', 'true')
@@ -221,7 +224,7 @@ export default function DirectorDashboard() {
                 <div key={i} className="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
                   <div>
                     <p className="text-sm font-medium text-gray-800">{s.student_name}</p>
-                    <p className="text-[10px] text-gray-400">{s.subject} | {s.student_grade}-sinf</p>
+                    <p className="text-[10px] text-gray-400">{[displaySubject(s.subject), s.student_grade ? `${s.student_grade}-sinf` : null].filter(Boolean).join(' | ')}</p>
                   </div>
                   <div className={`px-2 py-1 rounded-lg text-xs font-bold ${
                     s.score >= 80 ? 'bg-green-100 text-green-700' :

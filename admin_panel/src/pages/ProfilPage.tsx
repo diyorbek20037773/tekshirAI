@@ -8,12 +8,12 @@ interface Props {
 export default function ProfilPage({ onLogout }: Props) {
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="bg-white border-b border-slate-200 px-8 py-6">
+      <div className="bg-white border-b border-slate-200 px-4 py-4 sm:px-8 sm:py-6">
         <h1 className="text-2xl font-bold text-slate-800">Profil</h1>
         <p className="text-slate-500 text-sm mt-1">Admin ma'lumotlari</p>
       </div>
 
-      <div className="p-8 max-w-2xl space-y-6">
+      <div className="p-4 sm:p-8 max-w-2xl space-y-6">
         <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl p-8 text-white">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 bg-blue-600/30 rounded-xl flex items-center justify-center">

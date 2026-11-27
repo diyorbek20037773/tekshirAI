@@ -1,5 +1,6 @@
 """Sinflar API — CRUD, statistika, o'quvchilar."""
 
+import uuid
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, and_
@@ -77,7 +78,7 @@ async def create_classroom(
 
 @router.get("/{classroom_id}")
 async def get_classroom(
-    classroom_id: str,
+    classroom_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -106,7 +107,7 @@ async def get_classroom(
 
 @router.get("/{classroom_id}/stats")
 async def get_classroom_stats(
-    classroom_id: str,
+    classroom_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):

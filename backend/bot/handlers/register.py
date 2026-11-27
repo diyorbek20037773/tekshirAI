@@ -11,6 +11,8 @@ from telegram.ext import (
     filters,
 )
 
+from sqlalchemy import select
+
 from backend.database import async_session
 from backend.models.user import User, UserGameProfile
 from backend.bot.messages import (
@@ -139,24 +141,45 @@ async def _save_user(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Foydalanuvchini bazaga saqlash."""
     data = context.user_data
     tg_user = update.effective_user
+    if not data.get("role") or not data.get("name"):
+        # State was lost (e.g. bot restarted mid-registration)
+        await update.message.reply_text("Ro'yxatdan o'tish uzilib qoldi. Qayta boshlash: /start")
+        context.user_data.clear()
+        return ConversationHandler.END
 
     async with async_session() as session:
-        user = User(
-            telegram_id=tg_user.id,
-            username=tg_user.username,
-            full_name=data["name"],
-            role=data["role"],
-            grade=data.get("grade"),
-            subject=data.get("subject"),
-            phone_number=data.get("phone_number"),
-            daily_reset_date=date.today(),
-        )
-        session.add(user)
-        await session.flush()
+        # Don't create a duplicate row for the same telegram_id + role
+        rows = (await session.execute(
+            select(User).where(User.telegram_id == tg_user.id)
+        )).scalars().all()
+        user = next((u for u in rows if u.role == data["role"]), None)
 
-        if data["role"] == "student":
-            game_profile = UserGameProfile(user_id=user.id)
-            session.add(game_profile)
+        if user:
+            user.full_name = data["name"]
+            if data.get("grade") is not None:
+                user.grade = data.get("grade")
+            if data.get("subject"):
+                user.subject = data.get("subject")
+            if data.get("phone_number"):
+                user.phone_number = data.get("phone_number")
+            if tg_user.username:
+                user.username = tg_user.username
+        else:
+            user = User(
+                telegram_id=tg_user.id,
+                username=tg_user.username,
+                full_name=data["name"],
+                role=data["role"],
+                grade=data.get("grade"),
+                subject=data.get("subject"),
+                phone_number=data.get("phone_number"),
+                daily_reset_date=date.today(),
+            )
+            session.add(user)
+            await session.flush()
+
+            if data["role"] == "student":
+                session.add(UserGameProfile(user_id=user.id))
 
         await session.commit()
 
@@ -182,9 +205,9 @@ async def _save_user(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     else:
         msg = REGISTRATION_PARENT_SUCCESS.format(name=data["name"])
 
+    # Plain text: the user's name may contain Markdown/HTML characters
     await update.message.reply_text(
         msg,
-        parse_mode="Markdown",
         reply_markup=main_menu_keyboard(),
     )
 

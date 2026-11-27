@@ -116,18 +116,18 @@ export default function StudentProfile() {
               <div className="grid grid-cols-3 gap-3 mb-3">
                 <div className="text-center p-2 bg-purple-50 rounded-lg">
                   <p className="text-2xl">{levelInfo.emoji}</p>
-                  <p className="text-xs font-bold text-purple-700">Level {profile?.level || 1}</p>
+                  <p className="text-xs font-bold text-purple-700">{profile?.level || 1}-daraja</p>
                   <p className="text-[10px] text-purple-500">{levelInfo.name}</p>
                 </div>
                 <div className="text-center p-2 bg-blue-50 rounded-lg">
                   <Star className="w-5 h-5 text-blue-500 mx-auto mb-1" />
-                  <p className="text-sm font-bold text-blue-700">{xp} XP</p>
+                  <p className="text-sm font-bold text-blue-700">{xp} ball</p>
                   <p className="text-[10px] text-blue-500">Tajriba</p>
                 </div>
                 <div className="text-center p-2 bg-orange-50 rounded-lg">
                   <Flame className="w-5 h-5 text-orange-500 mx-auto mb-1" />
                   <p className="text-sm font-bold text-orange-700">{profile?.streak_days || 0} kun</p>
-                  <p className="text-[10px] text-orange-500">Streak</p>
+                  <p className="text-[10px] text-orange-500">Ketma-ket kunlar</p>
                 </div>
               </div>
               {/* XP progress */}
@@ -141,7 +141,7 @@ export default function StudentProfile() {
                     <div className="h-full bg-gradient-to-r from-purple-400 to-purple-600 rounded-full transition-all"
                       style={{ width: `${xpProgress}%` }}></div>
                   </div>
-                  <p className="text-[10px] text-gray-400 mt-1 text-center">{nextLevel.xp - xp} XP kerak keyingi daraja uchun</p>
+                  <p className="text-[10px] text-gray-400 mt-1 text-center">Keyingi darajagacha {nextLevel.xp - xp} ball qoldi</p>
                 </div>
               )}
               {/* Nishonlar */}

@@ -7,6 +7,7 @@ from sqlalchemy import select, and_
 
 from backend.database import async_session
 from backend.models.user import User
+from backend.bot.utils import get_user_by_tg
 
 logger = logging.getLogger(__name__)
 
@@ -20,12 +21,9 @@ async def connect_child(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # Ota-onani tekshirish
     async with async_session() as session:
-        result = await session.execute(
-            select(User).where(User.telegram_id == user_tg_id)
-        )
-        parent = result.scalar_one_or_none()
+        parent = await get_user_by_tg(session, user_tg_id, roles=("parent",), fallback=False)
 
-        if not parent or parent.role != "parent":
+        if not parent:
             await update.message.reply_text(
                 "Bu buyruq faqat ota-onalar uchun. Avval ota-ona sifatida ro'yxatdan o'ting."
             )
@@ -52,7 +50,7 @@ async def connect_child(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 and_(User.telegram_id == child_tg_id, User.role == "student")
             )
         )
-        child = child_result.scalar_one_or_none()
+        child = child_result.scalars().first()
 
         if not child:
             await update.message.reply_text(
@@ -74,7 +72,7 @@ async def connect_child(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """/myid buyrug'i — foydalanuvchi Telegram ID sini ko'rsatish."""
     await update.message.reply_text(
-        f"Sizning Telegram ID: `{update.effective_user.id}`\n\n"
+        f"Sizning Telegram ID: <code>{int(update.effective_user.id)}</code>\n\n"
         f"Bu raqamni ota-onangizga yuboring.",
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )

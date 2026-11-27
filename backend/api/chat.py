@@ -1,6 +1,7 @@
 """AI Chat API — o'quvchi masala haqida AI bilan suhbatlashadi."""
 
 import logging
+from uuid import UUID
 from pydantic import BaseModel
 from typing import List, Optional
 from fastapi import APIRouter, Depends
@@ -17,6 +18,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 gemini = GeminiService()
+
+MAX_MESSAGE_CHARS = 1000
+MAX_HISTORY_TURNS = 20
 
 
 class ChatMessage(BaseModel):
@@ -40,24 +44,45 @@ async def chat_message(req: ChatRequest, db: AsyncSession = Depends(get_db)):
     # User olish
     result = await db.execute(select(User).where(User.telegram_id == req.telegram_id).limit(1))
     user = result.scalars().first()
-    grade = user.grade if user else 7
-    subject = user.subject if user else "matematika"
+    grade = (user.grade if user else None) or 7
+    message = (req.message or "").strip()[:MAX_MESSAGE_CHARS]
+    if not message:
+        return JSONResponse(
+            status_code=400,
+            content={"reply": "Savolingizni yozing.", "suggestions": []},
+        )
 
     # Masala ma'lumotlarini olish (agar submission_id berilgan bo'lsa)
     problem_data = {}
+    submission = None
     if req.submission_id:
-        sub_result = await db.execute(
-            select(Submission).where(Submission.id == req.submission_id)
-        )
-        submission = sub_result.scalar_one_or_none()
-        if submission and submission.ai_result:
+        try:
+            sub_uuid = UUID(str(req.submission_id))
+        except (ValueError, TypeError):
+            sub_uuid = None
+        if sub_uuid is not None:
+            sub_result = await db.execute(
+                select(Submission).where(Submission.id == sub_uuid)
+            )
+            submission = sub_result.scalar_one_or_none()
+        if submission and isinstance(submission.ai_result, dict) and req.problem_number is not None:
             for p in submission.ai_result.get("problems", []):
-                if p.get("number") == req.problem_number:
+                if isinstance(p, dict) and str(p.get("number")) == str(req.problem_number):
                     problem_data = p
                     break
 
+    # Fan: submission fani -> user fani -> matematika (avval "None fani" chiqardi)
+    subject = (
+        (submission.subject if submission else None)
+        or (user.subject if user else None)
+        or "matematika"
+    )
+
     # Conversation history
-    history = [{"role": m.role, "text": m.text} for m in req.history]
+    history = [
+        {"role": m.role, "text": (m.text or "")[:MAX_MESSAGE_CHARS * 2]}
+        for m in req.history[-MAX_HISTORY_TURNS:]
+    ]
 
     try:
         if problem_data:
@@ -65,22 +90,22 @@ async def chat_message(req: ChatRequest, db: AsyncSession = Depends(get_db)):
             reply = await gemini.chat_about_problem(
                 problem_data=problem_data,
                 conversation_history=history,
-                student_message=req.message,
+                student_message=message,
                 grade=grade,
                 subject=subject,
             )
         else:
             # Umumiy mavzu haqida suhbat (masalasiz)
             reply = await gemini.chat_about_topic(
-                topic=req.topic or req.message,
+                topic=(req.topic or message)[:MAX_MESSAGE_CHARS],
                 conversation_history=history,
-                student_message=req.message,
+                student_message=message,
                 grade=grade,
                 subject=subject,
             )
 
         # Tezkor tugmalar taklifi
-        suggestions = _get_suggestions(req.message, problem_data)
+        suggestions = _get_suggestions(message, problem_data)
 
         return {
             "reply": reply,
@@ -88,7 +113,7 @@ async def chat_message(req: ChatRequest, db: AsyncSession = Depends(get_db)):
         }
 
     except Exception as e:
-        logger.error(f"Chat xatosi: {e}")
+        logger.error(f"Chat xatosi: {e}", exc_info=True)
         return JSONResponse(
             status_code=500,
             content={"reply": "Javob olishda xatolik. Qayta urinib ko'ring.", "suggestions": []}

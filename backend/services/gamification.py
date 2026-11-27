@@ -94,7 +94,8 @@ class GamificationService:
         # Nishonlar tekshirish
         new_badges = self._check_badges(profile, score_percentage, total_problems)
         if new_badges:
-            current_badges = profile.badges or []
+            # New list object: in-place append on a JSON column isn't detected by SQLAlchemy
+            current_badges = list(profile.badges or [])
             for badge_id in new_badges:
                 if badge_id not in current_badges:
                     current_badges.append(badge_id)

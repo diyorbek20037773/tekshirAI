@@ -16,9 +16,9 @@ export default function TeacherProfile() {
   useEffect(() => {
     Promise.all([
       fetch('/api/users/students').then(r => r.json()).catch(() => ({ students: [] })),
-      fetch('/api/analysis/classroom-risks').then(r => r.json()).catch(() => null),
+      fetch(`/api/analysis/classroom-risks${telegramId ? `?telegram_id=${telegramId}` : ''}`).then(r => r.json()).catch(() => null),
     ]).then(([studentsData, risksData]) => {
-      setStudents(studentsData.students || [])
+      setStudents(Array.isArray(studentsData?.students) ? studentsData.students : [])
       setRiskData(risksData)
     }).finally(() => setLoading(false))
   }, [])

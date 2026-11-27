@@ -5,12 +5,22 @@ from typing import Dict, List, Optional
 from datetime import date, datetime, timedelta
 from sqlalchemy import select, func, desc, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from backend.models.user import User
 from backend.models.submission import Submission
 from backend.models.classroom import Classroom, ClassroomStudent
 
 logger = logging.getLogger(__name__)
+
+
+def subject_eq(column, subject: str):
+    """Case-insensitive subject match.
+
+    Students' submissions store the subject lowercase ("matematika") while the
+    teacher dashboard sends display case ("Matematika"); plain == returned 0.
+    """
+    return func.lower(column) == subject.strip().lower()
 
 
 class AnalyticsService:
@@ -91,6 +101,7 @@ class AnalyticsService:
 
         result = await session.execute(
             select(Submission, User)
+            .options(defer(Submission.image_url))  # list payload never includes the image
             .join(User, Submission.student_id == User.id)
             .where(
                 and_(
@@ -207,6 +218,7 @@ class AnalyticsService:
         """Oxirgi tekshiruvlar (maktab/sinf/fan filtri bilan)."""
         query = (
             select(Submission, User)
+            .options(defer(Submission.image_url))  # list payload never includes the image
             .join(User, Submission.student_id == User.id)
             .where(Submission.status == "completed")
         )
@@ -215,7 +227,7 @@ class AnalyticsService:
         if grade:
             query = query.where(User.grade == grade)
         if subject:
-            query = query.where(Submission.subject == subject)
+            query = query.where(subject_eq(Submission.subject, subject))
 
         result = await session.execute(query.order_by(desc(Submission.created_at)).limit(limit))
         rows = result.all()
@@ -246,7 +258,7 @@ class AnalyticsService:
         if grade:
             query = query.where(User.grade == grade)
         if subject:
-            query = query.where(Submission.subject == subject)
+            query = query.where(subject_eq(Submission.subject, subject))
 
         result = await session.execute(query.order_by(desc(Submission.created_at)).limit(100))
         topic_errors = {}
@@ -270,7 +282,7 @@ class AnalyticsService:
                 User, Submission.student_id == User.id
             ).where(
                 User.role == "student",
-                Submission.subject.ilike(subject),
+                subject_eq(Submission.subject, subject),
             )
             if maktab:
                 student_q = student_q.where(User.maktab == maktab)
@@ -292,7 +304,7 @@ class AnalyticsService:
         if grade:
             sub_q = sub_q.where(User.grade == grade)
         if subject:
-            sub_q = sub_q.where(Submission.subject == subject)
+            sub_q = sub_q.where(subject_eq(Submission.subject, subject))
         today_subs = await session.execute(sub_q)
 
         avg_q = select(func.avg(Submission.score)).join(User, Submission.student_id == User.id).where(Submission.status == "completed")
@@ -301,7 +313,7 @@ class AnalyticsService:
         if grade:
             avg_q = avg_q.where(User.grade == grade)
         if subject:
-            avg_q = avg_q.where(Submission.subject == subject)
+            avg_q = avg_q.where(subject_eq(Submission.subject, subject))
         avg_result = await session.execute(avg_q)
 
         total_q = select(func.count()).select_from(Submission).join(User, Submission.student_id == User.id).where(Submission.status == "completed")
@@ -310,7 +322,7 @@ class AnalyticsService:
         if grade:
             total_q = total_q.where(User.grade == grade)
         if subject:
-            total_q = total_q.where(Submission.subject == subject)
+            total_q = total_q.where(subject_eq(Submission.subject, subject))
         total_subs = await session.execute(total_q)
 
         return {

@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     WEBAUTHN_RP_NAME: str = "TekshirAI"
     WEBAUTHN_ORIGIN: str = "http://localhost:5173"
 
+    # Demo rejimi — bir bosishda kirish (hakaton/taqdimot). Ishlab chiqarishda DEMO_MODE=0
+    DEMO_MODE: bool = True
+
     # Limits
     FREE_DAILY_LIMIT: int = 3
     PREMIUM_DAILY_LIMIT: int = 999

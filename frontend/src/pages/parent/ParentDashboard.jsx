@@ -5,9 +5,12 @@ import {
   Star, Lightbulb, RefreshCw, Search, UserPlus, CheckCircle, XCircle, Link2
 } from 'lucide-react'
 import { getRandomParentQuote } from '../../data/quotes'
-import { browserLogout } from '../../utils/session'
+import { browserLogout, isBrowserMode } from '../../utils/session'
+import { displaySubject } from '../../components/subject'
 import RatingModal from '../../components/RatingModal'
 import PullToRefresh from '../../components/PullToRefresh'
+
+const errorDetail = (data, fallback) => (typeof data?.detail === 'string' && data.detail) || data?.message || fallback
 
 export default function ParentDashboard() {
   const navigate = useNavigate()
@@ -39,16 +42,56 @@ export default function ParentDashboard() {
     }
   })()
 
-  // Kasb yo'nalishi
+  // Kasb yo'nalishi (real AI tahlil — /api/analysis/career-prediction)
   const [careerPrediction, setCareerPrediction] = useState(null)
+  const [careerLoading, setCareerLoading] = useState(false)
+  const [careerMessage, setCareerMessage] = useState('')
 
-  // Farzand ma'lumotlarini yuklash
-  const fetchChildData = async () => {
-    if (!telegramId) return
+  const fetchCareerPrediction = async () => {
+    const childTgId = childData?.child?.telegram_id
+    if (!childTgId) {
+      setCareerMessage("Farzand ma'lumotlari topilmadi. Sahifani yangilang.")
+      return
+    }
+    setCareerLoading(true)
+    setCareerMessage('')
     try {
-      const res = await fetch(`/api/users/child-data?parent_telegram_id=${telegramId}`)
-      const data = await res.json()
+      const r = await fetch(`/api/analysis/career-prediction/${childTgId}`)
+      const data = await r.json().catch(() => ({}))
+      if (Array.isArray(data.career_directions) && data.career_directions.length > 0) {
+        setCareerPrediction(data)
+      } else {
+        setCareerPrediction(null)
+        setCareerMessage(data.message || data.detail || "Hozircha tahlil uchun ma'lumot yetarli emas.")
+      }
+    } catch {
+      setCareerMessage("Server bilan aloqa yo'q. Birozdan so'ng qayta urinib ko'ring.")
+    } finally {
+      setCareerLoading(false)
+    }
+  }
+
+  // Farzand ma'lumotlarini yuklash (childId — bir nechta farzand bo'lsa tanlangani)
+  const [switchingChild, setSwitchingChild] = useState(false)
+  const fetchChildData = async (childId) => {
+    const wantedChild = typeof childId === 'string' ? childId : childData?.selected_child_id
+    if (!telegramId) {
+      // No session id — show the "link your child" state instead of spinning forever
+      setChildLinked(false)
+      setLoading(false)
+      return
+    }
+    try {
+      const params = new URLSearchParams({ parent_telegram_id: telegramId })
+      if (wantedChild) params.append('child_id', wantedChild)
+      const res = await fetch(`/api/users/child-data?${params}`)
+      const data = res.ok ? await res.json() : {}
       if (data.linked) {
+        // Career prediction belongs to one child — clear it when the child changes
+        if (data.child?.id !== childData?.child?.id) {
+          setCareerPrediction(null)
+          setCareerMessage('')
+        }
         setChildLinked(true)
         setChildData(data)
       } else {
@@ -58,6 +101,13 @@ export default function ParentDashboard() {
       setChildLinked(false)
     }
     setLoading(false)
+  }
+
+  const switchChild = async (childId) => {
+    if (!childId || childId === childData?.selected_child_id) return
+    setSwitchingChild(true)
+    await fetchChildData(childId)
+    setSwitchingChild(false)
   }
 
   useEffect(() => { fetchChildData() }, [telegramId])
@@ -82,10 +132,11 @@ export default function ParentDashboard() {
           setSearchResults(data)
         }
       } else {
-        setSearchError("Qidiruvda xatolik")
+        const err = await res.json().catch(() => ({}))
+        setSearchError(errorDetail(err, "Qidiruvda xatolik. Qayta urinib ko'ring."))
       }
     } catch {
-      setSearchError('Xatolik yuz berdi')
+      setSearchError("Server bilan aloqa yo'q. Qayta urinib ko'ring.")
     }
   }
 
@@ -100,10 +151,12 @@ export default function ParentDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           parent_telegram_id: Number(telegramId),
-          child_username: target.username,
+          child_username: target.username || null,
+          // Exact id from search results — unambiguous even if usernames collide (409)
+          child_id: target.id || null,
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (res.ok) {
         setLinkStatus(data)
         if (data.status === 'confirmed') {
@@ -115,16 +168,18 @@ export default function ParentDashboard() {
           }, 2000)
         }
       } else {
-        setSearchError(data.detail || 'Xatolik')
+        setSearchError(errorDetail(data, "Bog'lab bo'lmadi. Qayta urinib ko'ring."))
       }
     } catch {
-      setSearchError('Server bilan aloqa yo\'q')
+      setSearchError("Server bilan aloqa yo'q. Qayta urinib ko'ring.")
     }
     setLinking(false)
   }
 
-  // Orqaga — rol menyusiga qaytish
+  // Orqaga — rol menyusiga qaytish (faqat Telegram Mini App ichida).
+  // Brauzerda history'ni o'g'irlamaymiz: Back tugmasi odatdagidek ishlaydi.
   useEffect(() => {
+    if (isBrowserMode()) return
     window.history.pushState(null, '', window.location.href)
     const handlePopState = () => {
       sessionStorage.setItem('showRoleMenu', 'true')
@@ -304,14 +359,43 @@ export default function ParentDashboard() {
           <>
             {/* Farzand kartasi */}
             <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
-              <h2 className="text-base font-semibold text-gray-800 mb-3">Farzandim</h2>
+              <div className="flex items-center justify-between mb-3 gap-2">
+                <h2 className="text-base font-semibold text-gray-800">
+                  {childData.children?.length > 1 ? 'Farzandlarim' : 'Farzandim'}
+                </h2>
+                <button onClick={() => setSearchMode(true)}
+                  className="text-xs text-accent-600 hover:text-accent-700 flex items-center gap-1">
+                  <UserPlus className="w-3.5 h-3.5" /> Farzand qo'shish
+                </button>
+              </div>
+              {childData.children?.length > 1 && (
+                <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2 -mx-1 px-1" role="tablist" aria-label="Farzandni tanlash">
+                  {childData.children.map(c => {
+                    const active = c.id === childData.selected_child_id
+                    return (
+                      <button key={c.id} role="tab" aria-selected={active}
+                        onClick={() => switchChild(c.id)} disabled={switchingChild}
+                        className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition disabled:opacity-60 ${
+                          active ? 'bg-accent-500 text-white border-accent-500' : 'bg-white text-gray-600 border-gray-200 hover:border-accent-300'
+                        }`}>
+                        {(c.full_name || "O'quvchi").split(' ')[0]}{c.grade ? ` · ${c.grade}-sinf` : ''}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
               <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50/50 border border-blue-100">
                 <div className="flex items-center gap-3">
                   <img src={childData.child?.gender === 'female' ? '/avatars/girl.jpg' : '/avatars/boy.jpg'}
                     alt="" className="w-10 h-10 rounded-full object-cover border-2 border-blue-200" />
                   <div>
                     <p className="text-sm font-semibold text-gray-800">{childData.child?.full_name}</p>
-                    <p className="text-xs text-gray-500">{childData.child?.grade}-sinf | {childData.child?.subject}</p>
+                    <p className="text-xs text-gray-500">
+                      {[
+                        childData.child?.grade ? `${childData.child.grade}-sinf` : null,
+                        displaySubject(childData.child?.subject) || null,
+                      ].filter(Boolean).join(' | ') || "O'quvchi"}
+                    </p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -361,37 +445,21 @@ export default function ParentDashboard() {
                   <Compass className="w-5 h-5 text-purple-500" />
                   <h2 className="text-base font-semibold text-gray-800">Kasb yo'nalishi</h2>
                 </div>
-                <button onClick={() => {
-                  const subj = (childData.child?.subject || '').toLowerCase()
-                  let directions = []
-                  if (subj.includes('matematik') || subj.includes('algebra')) {
-                    directions = [
-                      { career_name: "Dasturchi / IT", career_emoji: "💻", match_score: 88, reason: "Matematika kuchli", advice: "Python o'rganishni boshlang" },
-                      { career_name: "Muhandis", career_emoji: "⚙️", match_score: 82, reason: "Aniq fanlar yaxshi", advice: "Robototexnika bilan shug'ullaning" },
-                    ]
-                  } else if (subj.includes('fizika')) {
-                    directions = [
-                      { career_name: "Muhandis", career_emoji: "⚙️", match_score: 85, reason: "Fizika kuchli", advice: "Laboratoriya tajribalarini ko'paytiring" },
-                      { career_name: "Olim", career_emoji: "🔬", match_score: 80, reason: "Ilmiy tafakkur", advice: "Olimpiadalarda qatnashing" },
-                    ]
-                  } else {
-                    directions = [
-                      { career_name: "O'qituvchi", career_emoji: "📚", match_score: 80, reason: "Bilim ulashish qobiliyati", advice: "Pedagogika bilan tanishing" },
-                      { career_name: "Tadqiqotchi", career_emoji: "🔍", match_score: 75, reason: "Tahliliy tafakkur", advice: "Ilmiy maqolalar o'qing" },
-                    ]
-                  }
-                  setCareerPrediction({
-                    career_directions: directions,
-                    overall_summary: `${childData.child?.full_name} ${childData.child?.subject} fanida o'z salohiyatini ko'rsatmoqda.`,
-                  })
-                }}
+                {!careerLoading && (
+                <button onClick={fetchCareerPrediction}
                   className="flex items-center gap-1 text-xs bg-purple-50 text-purple-600 px-3 py-1.5 rounded-lg hover:bg-purple-100 transition">
                   <RefreshCw className="w-3 h-3" />
                   {careerPrediction ? "Yangilash" : "Aniqlash"}
                 </button>
+                )}
               </div>
 
-              {careerPrediction?.career_directions?.length > 0 ? (
+              {careerLoading ? (
+                <div className="text-center py-6">
+                  <div className="animate-spin rounded-full h-8 w-8 border-4 border-purple-200 border-t-purple-500 mx-auto" />
+                  <p className="text-xs text-gray-400 mt-2">AI tahlil qilmoqda...</p>
+                </div>
+              ) : careerPrediction?.career_directions?.length > 0 ? (
                 <div className="space-y-3">
                   {careerPrediction.career_directions.map((career, i) => (
                     <div key={i} className="border border-gray-100 rounded-lg p-3">
@@ -422,11 +490,16 @@ export default function ParentDashboard() {
                       <p className="text-xs text-purple-600">{careerPrediction.overall_summary}</p>
                     </div>
                   )}
+                  <p className="text-[10px] text-gray-400 text-center">
+                    Bu AI tavsiyasi bo'lib, yakuniy baho emas.
+                  </p>
                 </div>
               ) : (
                 <div className="text-center py-4">
                   <Compass className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                  <p className="text-xs text-gray-400">"Aniqlash" tugmasini bosing</p>
+                  <p className="text-xs text-gray-400">
+                    {careerMessage || "\"Aniqlash\" tugmasini bosing — AI farzandingiz natijalariga qarab kasb yo'nalishini tahlil qiladi"}
+                  </p>
                 </div>
               )}
             </div>
@@ -435,18 +508,18 @@ export default function ParentDashboard() {
             <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-base font-semibold text-gray-800">Oxirgi tekshiruvlar</h2>
-                <button onClick={fetchChildData} className="text-xs text-accent-500 hover:text-accent-700">
+                <button onClick={() => fetchChildData()} className="text-xs text-accent-500 hover:text-accent-700" aria-label="Yangilash">
                   <RefreshCw className="w-4 h-4" />
                 </button>
               </div>
-              {childData.submissions?.length === 0 ? (
+              {!childData.submissions?.length ? (
                 <p className="text-sm text-gray-400 text-center py-4">Hali tekshiruv yo'q</p>
               ) : (
                 childData.submissions?.map(sub => (
                   <div key={sub.id} className="p-3 mb-2 rounded-xl border border-gray-100 hover:border-blue-200 transition">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-sm font-medium text-gray-800">{sub.subject}</p>
+                        <p className="text-sm font-medium text-gray-800">{displaySubject(sub.subject, "Fan ko'rsatilmagan")}</p>
                         <p className="text-xs text-gray-400">{new Date(sub.created_at).toLocaleString('uz')}</p>
                       </div>
                       <div className="text-right">

@@ -20,6 +20,8 @@ async def _get_director(telegram_id: int, db: AsyncSession) -> User:
     director = result.scalars().first()
     if not director:
         raise HTTPException(status_code=404, detail="Direktor topilmadi")
+    if not director.is_approved:
+        raise HTTPException(status_code=403, detail="Direktor hisobingiz hali admin tomonidan tasdiqlanmagan")
     if not director.maktab:
         raise HTTPException(status_code=400, detail="Direktor maktabi belgilanmagan")
     return director

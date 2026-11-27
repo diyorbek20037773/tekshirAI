@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { GraduationCap, BookOpen, Users, Building2, UserPlus, Shield } from 'lucide-react'
 import RatingModal from '../components/RatingModal'
+import DemoLogin from '../components/DemoLogin'
 
 export default function RoleSelect() {
   const navigate = useNavigate()
@@ -48,7 +49,8 @@ export default function RoleSelect() {
 
         {/* Rol tanlash */}
         <div className="space-y-3">
-          <p className="text-center text-white/80 text-sm mb-2">Kim sifatida kirmoqchisiz?</p>
+          <DemoLogin tone="dark" />
+          <p className="text-center text-white/80 text-sm pt-3 mb-2">Yoki to'liq ro'yxatdan o'ting:</p>
 
           {/* O'qituvchi */}
           <button

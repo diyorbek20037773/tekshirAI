@@ -2,6 +2,8 @@
 
 from telegram import ReplyKeyboardMarkup, InlineKeyboardButton, InlineKeyboardMarkup
 
+from backend.bot.utils import problem_token, problem_label
+
 
 # === Reply Keyboards ===
 
@@ -57,28 +59,50 @@ def main_menu_keyboard():
 
 # === Inline Keyboards ===
 
+def _needs_help(p: dict) -> bool:
+    """Problem is wrong or only partially correct (score < 1)."""
+    if not p.get("is_correct"):
+        return True
+    try:
+        return p.get("score") is not None and float(p.get("score")) < 1
+    except (TypeError, ValueError):
+        return False
+
+
+def _label(p: dict, default: str) -> str:
+    """Short button label: original label ('2a') if present, else the number."""
+    return problem_label(p, default)[:12]
+
+
+def _callback(data: str) -> str | None:
+    """Telegram rejects callback_data over 64 bytes — the whole message would fail."""
+    return data if len(data.encode("utf-8")) <= 64 else None
+
+
 def explain_keyboard(ai_result: dict, submission_id: str) -> InlineKeyboardMarkup | None:
     """Xato masalalar uchun 'Tushuntir' va 'Suhbat' tugmalari."""
     buttons = []
     row = []
+    has_wrong = False
 
-    for p in ai_result.get("problems", []):
-        if not p.get("is_correct"):
-            row.append(
-                InlineKeyboardButton(
-                    f"📝 {p['number']}-masalani tushuntir",
-                    callback_data=f"explain_{submission_id}_{p['number']}"
-                )
-            )
-            if len(row) == 2:
-                buttons.append(row)
-                row = []
+    for p in ai_result.get("problems") or []:
+        if not isinstance(p, dict) or not _needs_help(p):
+            continue
+        has_wrong = True
+        token = problem_token(p.get("number"))
+        data = _callback(f"explain_{submission_id}_{token}")
+        if not token or not data:
+            continue
+        row.append(InlineKeyboardButton(f"📝 {_label(p, token)}-masalani tushuntir", callback_data=data))
+        if len(row) == 2:
+            buttons.append(row)
+            row = []
 
     if row:
         buttons.append(row)
 
     # Suhbat tugmasi — tushunmagan masala uchun
-    if ai_result.get("incorrect_count", 0) > 0:
+    if has_wrong or (ai_result.get("incorrect_count") or 0) > 0:
         buttons.append([
             InlineKeyboardButton(
                 "💬 AI bilan suhbatlashish",
@@ -95,14 +119,16 @@ def explain_keyboard(ai_result: dict, submission_id: str) -> InlineKeyboardMarku
 def chat_problem_keyboard(ai_result: dict, submission_id: str) -> InlineKeyboardMarkup:
     """Suhbat uchun masala tanlash tugmalari."""
     buttons = []
-    for p in ai_result.get("problems", []):
-        if not p.get("is_correct"):
-            buttons.append([
-                InlineKeyboardButton(
-                    f"❌ {p['number']}-masala haqida suhbat",
-                    callback_data=f"chat_problem_{submission_id}_{p['number']}"
-                )
-            ])
+    for p in ai_result.get("problems") or []:
+        if not isinstance(p, dict) or not _needs_help(p):
+            continue
+        token = problem_token(p.get("number"))
+        data = _callback(f"chat_problem_{submission_id}_{token}")
+        if not token or not data:
+            continue
+        buttons.append([
+            InlineKeyboardButton(f"❌ {_label(p, token)}-masala haqida suhbat", callback_data=data)
+        ])
     return InlineKeyboardMarkup(buttons)
 
 

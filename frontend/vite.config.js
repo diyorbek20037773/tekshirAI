@@ -32,7 +32,7 @@ export default defineConfig({
       workbox: {
         // App shell ni precache qilamiz — GLB modellar (jami ~112MB) VA og'ir asset'lar CHIQARILADI.
         globPatterns: ['**/*.{js,css,html,svg,woff,woff2}'],
-        globIgnores: ['**/lesson-models/**', '**/*.glb', '**/avatars/**'],
+        globIgnores: ['**/lesson-models/**', '**/*.glb', '**/avatars/**', '**/mediapipe/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
         // SPA fallback API va admin route'larni HECH QACHON ushlamasin.
@@ -48,6 +48,17 @@ export default defineConfig({
             // 3D GLB modellar — precache emas, tarmoqdan stream (juda katta).
             urlPattern: ({ url }) => url.pathname.startsWith('/lesson-models/'),
             handler: 'NetworkOnly',
+          },
+          {
+            // MediaPipe WASM + modellar (lokal, ~27MB) — birinchi marta yuklangach keshdan:
+            // virtual laboratoriya internetsiz ham qo'l/bosh kuzatuvi bilan ishlaydi.
+            urlPattern: ({ url }) => url.origin === self.location.origin && (url.pathname.startsWith('/mediapipe/') || url.pathname.startsWith('/lab-hands/') || url.pathname.startsWith('/lab-voice/')),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'mediapipe-v1',
+              expiration: { maxEntries: 200 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
           },
           {
             // Tashqi CDN'lar (Telegram SDK, MediaPipe, Google Fonts) — SW aralashmasin.

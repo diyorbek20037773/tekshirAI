@@ -47,5 +47,8 @@ class Submission(Base):
 
     # Relationships
     student = relationship("User", back_populates="submissions")
-    conversations = relationship("Conversation", back_populates="submission", lazy="selectin")
-    assignment = relationship("Assignment", back_populates="submissions", lazy="selectin")
+    # lazy="select": these were selectin and formed a recursive eager chain
+    # (Submission -> Assignment -> Assignment.submissions -> ...). Nothing reads
+    # them as attributes; use selectinload(...) explicitly if that changes.
+    conversations = relationship("Conversation", back_populates="submission", lazy="select", passive_deletes=True)
+    assignment = relationship("Assignment", back_populates="submissions", lazy="select")

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import RoleSelect from './pages/RoleSelect'
 import TeacherSetup from './pages/teacher/TeacherSetup'
@@ -20,8 +20,30 @@ import LessonsIndex from './pages/lessons/LessonsIndex'
 import TopicList from './pages/lessons/TopicList'
 import LessonViewer from './pages/lessons/LessonViewer'
 import InstallPrompt from './components/InstallPrompt'
+import ErrorBoundary from './components/ErrorBoundary'
 import BrowserLogin from './pages/browser/BrowserLogin'
 import BrowserRegister from './pages/browser/BrowserRegister'
+
+// Virtual laboratoriya — og'ir 3D kod faqat kerak bo'lganda yuklanadi
+const LabHome = lazy(() => import('./pages/lab/LabHome'))
+const LabRun = lazy(() => import('./pages/lab/LabRun'))
+
+const LAB_ROLES = ['student', 'teacher', 'parent_student']
+
+// Bir nechta rolga ruxsat (virtual laboratoriya: o'quvchi va o'qituvchi)
+function RoleGuardAny({ roles, children }) {
+  const savedRole = localStorage.getItem('userRole')
+  if (!roles.includes(savedRole)) return <Navigate to="/" replace />
+  return children
+}
+
+function LabFallback() {
+  return (
+    <div className="min-h-screen grid place-items-center bg-slate-950 text-sky-300 text-sm font-semibold">
+      Laboratoriya yuklanmoqda…
+    </div>
+  )
+}
 
 function RoleGuard({ role, children }) {
   const savedRole = localStorage.getItem('userRole')
@@ -231,6 +253,7 @@ export default function App() {
   return (
     <>
       <InstallPrompt />
+      <ErrorBoundary>
       <Routes>
       <Route path="/" element={<AutoLogin />} />
 
@@ -253,6 +276,10 @@ export default function App() {
       <Route path="/teacher/lessons/:subject" element={<RoleGuard role="teacher"><TopicList /></RoleGuard>} />
       <Route path="/teacher/lessons/:subject/:topicId" element={<RoleGuard role="teacher"><LessonViewer /></RoleGuard>} />
 
+      {/* Virtual laboratoriya */}
+      <Route path="/lab" element={<RoleGuardAny roles={LAB_ROLES}><Suspense fallback={<LabFallback />}><LabHome /></Suspense></RoleGuardAny>} />
+      <Route path="/lab/:slug" element={<RoleGuardAny roles={LAB_ROLES}><Suspense fallback={<LabFallback />}><LabRun /></Suspense></RoleGuardAny>} />
+
       {/* Ota-ona */}
       <Route path="/parent/setup" element={<ParentSetup />} />
       <Route path="/parent" element={<RoleGuard role="parent"><ParentDashboard /></RoleGuard>} />
@@ -265,7 +292,9 @@ export default function App() {
       <Route path="/director/setup" element={<DirectorSetup />} />
       <Route path="/director" element={<RoleGuard role="director"><DirectorDashboard /></RoleGuard>} />
       <Route path="/director/profile" element={<RoleGuard role="director"><DirectorProfile /></RoleGuard>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ErrorBoundary>
     </>
   )
 }

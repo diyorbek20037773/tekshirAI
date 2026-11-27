@@ -1,11 +1,13 @@
 """Mini App foydalanuvchilar — ro'yxatdan o'tish, profil, ota-ona bog'lash."""
 
+import uuid
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query as Q
 from pydantic import BaseModel
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from backend.database import get_db
 from backend.models.user import User, UserGameProfile
@@ -60,7 +62,9 @@ class UserResponse(BaseModel):
 
 class LinkRequest(BaseModel):
     parent_telegram_id: int
-    child_username: str
+    child_username: str | None = None
+    # Optional: exact student id from /search-students (unambiguous, works without a username)
+    child_id: uuid.UUID | None = None
 
 
 class ConfirmLink(BaseModel):
@@ -83,6 +87,35 @@ async def find_user_by_telegram_id(telegram_id: int, db: AsyncSession, role: str
         query = query.where(User.role == role)
     result = await db.execute(query.order_by(User.created_at.desc()))
     return result.scalars().first()
+
+
+def _clean_username(raw: str | None) -> str:
+    return (raw or "").replace("@", "").strip().lower()
+
+
+async def find_student_by_username(cleaned: str, db: AsyncSession) -> User | None:
+    """Exact, case-insensitive username lookup among students.
+
+    Uses equality (not ILIKE), so '%' and '_' in the input are literal characters
+    rather than wildcards ('_' is valid in Telegram usernames). Several rows may
+    share a username (Telegram + browser accounts, or one person with several
+    student rows): rows of the same person resolve to the newest one, different
+    people raise a clear 409 instead of crashing on scalar_one_or_none().
+    """
+    result = await db.execute(
+        select(User)
+        .where(func.lower(User.username) == cleaned, User.role == "student")
+        .order_by(User.created_at.desc())
+    )
+    matches = result.scalars().all()
+    if not matches:
+        return None
+    if len({u.telegram_id for u in matches}) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Bu username bilan bir nechta o'quvchi topildi. Iltimos, ism va sinf bo'yicha qidiring.",
+        )
+    return matches[0]
 
 
 def user_to_response(user: User) -> dict:
@@ -274,17 +307,11 @@ async def get_me(
 @router.get("/search")
 async def search_user(username: str, db: AsyncSession = Depends(get_db)):
     """Username bo'yicha foydalanuvchi qidirish (ota-ona uchun)."""
-    cleaned = username.replace("@", "").strip().lower()
+    cleaned = _clean_username(username)
     if not cleaned:
         raise HTTPException(status_code=400, detail="Username kiriting")
 
-    result = await db.execute(
-        select(User).where(
-            User.username.ilike(cleaned),
-            User.role == "student",
-        )
-    )
-    user = result.scalar_one_or_none()
+    user = await find_student_by_username(cleaned, db)
     if not user:
         raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
 
@@ -358,14 +385,17 @@ async def link_parent(data: LinkRequest, db: AsyncSession = Depends(get_db)):
     if not parent:
         raise HTTPException(status_code=400, detail="Ota-ona topilmadi")
 
-    cleaned = data.child_username.replace("@", "").strip().lower()
-    result = await db.execute(
-        select(User).where(
-            User.username.ilike(cleaned),
-            User.role == "student",
+    child = None
+    if data.child_id:
+        result = await db.execute(
+            select(User).where(User.id == data.child_id, User.role == "student")
         )
-    )
-    child = result.scalar_one_or_none()
+        child = result.scalar_one_or_none()
+    else:
+        cleaned = _clean_username(data.child_username)
+        if not cleaned:
+            raise HTTPException(status_code=400, detail="O'quvchi username yoki ID kerak")
+        child = await find_student_by_username(cleaned, db)
     if not child:
         raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
 
@@ -448,26 +478,38 @@ async def get_all_students(
     db: AsyncSession = Depends(get_db),
 ):
     """O'quvchilar ro'yxati. maktab, sinf, fan parametrlari bilan filtr."""
-    query = select(User).where(User.role == "student")
+    # One GROUP BY subquery for all students instead of one query per student
+    sub_stats = (
+        select(
+            Submission.student_id,
+            func.count(Submission.id).label("count"),
+            func.avg(Submission.score).label("avg_score"),
+        )
+        .where(Submission.status == "completed")
+        .group_by(Submission.student_id)
+        .subquery()
+    )
+    query = (
+        select(
+            User.id, User.telegram_id, User.username, User.full_name, User.gender,
+            User.grade, User.class_letter, User.subject, User.viloyat, User.tuman,
+            User.maktab, User.created_at,
+            sub_stats.c.count, sub_stats.c.avg_score,
+        )
+        .outerjoin(sub_stats, sub_stats.c.student_id == User.id)
+        .where(User.role == "student")
+    )
     if maktab:
         query = query.where(User.maktab == maktab)
     if grade:
         query = query.where(User.grade == grade)
     if subject:
-        query = query.where(User.subject == subject)
+        query = query.where(func.lower(User.subject) == subject.strip().lower())
     result = await db.execute(query.order_by(User.created_at.desc()))
-    students = result.scalars().all()
+    rows = result.all()
 
     student_list = []
-    for s in students:
-        sub_result = await db.execute(
-            select(
-                func.count(Submission.id).label("count"),
-                func.avg(Submission.score).label("avg_score"),
-            ).where(Submission.student_id == s.id, Submission.status == "completed")
-        )
-        stats = sub_result.one()
-
+    for s in rows:
         student_list.append({
             "id": str(s.id),
             "telegram_id": s.telegram_id,
@@ -480,8 +522,8 @@ async def get_all_students(
             "viloyat": s.viloyat,
             "tuman": s.tuman,
             "maktab": s.maktab,
-            "submission_count": stats.count or 0,
-            "avg_score": round(stats.avg_score or 0, 1),
+            "submission_count": s.count or 0,
+            "avg_score": round(s.avg_score or 0, 1),
             "created_at": s.created_at.isoformat() if s.created_at else None,
         })
 
@@ -492,9 +534,16 @@ async def get_all_students(
 async def get_student_submissions(
     telegram_id: int,
     user_id: str | None = None,
+    include_images: bool = True,
     db: AsyncSession = Depends(get_db),
 ):
-    """O'quvchining barcha submissionlari. user_id berilsa — u ustun (bitta telegram_id ostida bir nechta hisob bo'lganda)."""
+    """O'quvchining barcha submissionlari. user_id berilsa — u ustun (bitta telegram_id ostida bir nechta hisob bo'lganda).
+
+    include_images=false leaves the base64 image_url out (up to 50 images per
+    call); has_image tells whether one exists, and
+    GET /api/users/submission/{id}/image returns it on demand. The default stays
+    true because TeacherStudent.jsx still renders sub.image_url from this list.
+    """
     user = None
     if user_id:
         from uuid import UUID
@@ -511,13 +560,17 @@ async def get_student_submissions(
     if not user:
         raise HTTPException(status_code=404, detail="O'quvchi topilmadi")
 
-    result = await db.execute(
-        select(Submission)
+    has_image_expr = func.coalesce(func.length(Submission.image_url), 0) > 0
+    sub_query = (
+        select(Submission, has_image_expr.label("has_image"))
         .where(Submission.student_id == user.id, Submission.status == "completed")
         .order_by(Submission.created_at.desc())
         .limit(50)
     )
-    submissions = result.scalars().all()
+    if not include_images:
+        sub_query = sub_query.options(defer(Submission.image_url))
+    result = await db.execute(sub_query)
+    rows = result.all()
 
     return {
         "student": {
@@ -531,7 +584,8 @@ async def get_student_submissions(
         "submissions": [
             {
                 "id": str(sub.id),
-                "image_url": sub.image_url,
+                **({"image_url": sub.image_url} if include_images else {}),
+                "has_image": bool(has_image),
                 "subject": sub.subject,
                 "grade": sub.grade,
                 "score": sub.score,
@@ -541,29 +595,55 @@ async def get_student_submissions(
                 "ai_result": sub.ai_result,
                 "created_at": sub.created_at.isoformat() if sub.created_at else None,
             }
-            for sub in submissions
+            for sub, has_image in rows
         ],
     }
+
+
+@router.get("/submission/{submission_id}/image")
+async def get_submission_image(submission_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    """Bitta tekshiruv rasmi (ro'yxatlar rasmsiz keladi — rasm shu yerdan olinadi)."""
+    result = await db.execute(
+        select(Submission.image_url).where(Submission.id == submission_id)
+    )
+    row = result.first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Tekshiruv topilmadi")
+    return {"id": str(submission_id), "image_url": row[0] or None}
 
 
 # === Ota-ona uchun ===
 
 @router.get("/child-data")
-async def get_child_data(parent_telegram_id: int, db: AsyncSession = Depends(get_db)):
-    """Ota-ona uchun — farzand ma'lumotlari + submissionlari."""
+async def get_child_data(
+    parent_telegram_id: int,
+    child_id: uuid.UUID | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """Ota-ona uchun — farzand ma'lumotlari + submissionlari.
+
+    A parent may have several linked children (scalar_one_or_none() used to
+    raise with 2+). `child`/`stats`/`submissions` describe the selected child
+    (child_id if given, else the first linked one); `children` lists them all.
+    """
     parent = await find_user_by_telegram_id(parent_telegram_id, db, role="parent")
     if not parent:
         raise HTTPException(status_code=404, detail="Ota-ona topilmadi")
 
     result = await db.execute(
-        select(User).where(User.parent_id == parent.id, User.role == "student")
+        select(User)
+        .where(User.parent_id == parent.id, User.role == "student")
+        .order_by(User.created_at)
     )
-    child = result.scalar_one_or_none()
-    if not child:
-        return {"linked": False, "message": "Farzand hali bog'lanmagan"}
+    children = result.scalars().all()
+    if not children:
+        return {"linked": False, "message": "Farzand hali bog'lanmagan", "children": []}
+
+    child = next((c for c in children if child_id and c.id == child_id), children[0])
 
     sub_result = await db.execute(
         select(Submission)
+        .options(defer(Submission.image_url))
         .where(Submission.student_id == child.id, Submission.status == "completed")
         .order_by(Submission.created_at.desc())
         .limit(20)
@@ -578,7 +658,21 @@ async def get_child_data(parent_telegram_id: int, db: AsyncSession = Depends(get
 
     return {
         "linked": True,
+        "selected_child_id": str(child.id),
+        "children": [
+            {
+                "id": str(c.id),
+                "full_name": c.full_name,
+                "username": c.username,
+                "grade": c.grade,
+                "class_letter": c.class_letter,
+                "gender": c.gender,
+                "telegram_id": c.telegram_id,
+            }
+            for c in children
+        ],
         "child": {
+            "id": str(child.id),
             "full_name": child.full_name,
             "username": child.username,
             "grade": child.grade,

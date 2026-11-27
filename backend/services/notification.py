@@ -1,7 +1,8 @@
 """Ota-onaga Telegram orqali xabar yuborish."""
 
+import functools
 import logging
-from typing import Dict, Optional
+from typing import Dict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +29,10 @@ class NotificationService:
         ai_result: Dict,
         subject: str
     ):
-        """Ota-onaga farzand natijasini yuborish."""
+        """Ota-onaga farzand natijasini yuborish (HTML, barcha matn escape qilinadi)."""
+        # Imported lazily so this service module does not pull in telegram at import time
+        from backend.bot.utils import esc, send_html
+
         if not self.bot:
             logger.warning("Bot instance yo'q, notification yuborilmadi")
             return
@@ -37,13 +41,19 @@ class NotificationService:
         result = await session.execute(
             select(User).where(User.id == parent_id)
         )
-        parent = result.scalar_one_or_none()
-        if not parent:
+        parent = result.scalars().first()
+        # Browser accounts have synthetic negative telegram_id — no Telegram chat to send to
+        if not parent or not parent.telegram_id or parent.telegram_id <= 0:
             return
 
         total = ai_result.get("total_problems", 0)
         correct = ai_result.get("correct_count", 0)
-        score = ai_result.get("score_percentage", 0)
+        partial = ai_result.get("partial_count")
+        try:
+            score = float(ai_result.get("score_percentage") or 0)
+        except (TypeError, ValueError):
+            score = 0.0
+        score_text = str(int(score)) if score == int(score) else f"{score:g}"
 
         # Holat emoji va xabari
         if score >= 90:
@@ -59,23 +69,32 @@ class NotificationService:
             status_emoji = "📚"
             status_message = "Natija past. Farzandingizga yordam bering."
 
-        recommendation = ai_result.get("recommendation", "Mashq qilishni davom eting")
+        recommendation = ai_result.get("recommendation") or "Mashq qilishni davom eting"
 
-        text = f"""📊 *{child_name}ning natijasi:*
-
-📚 Fan: {subject}
-✅ To'g'ri: {correct}/{total}
-📊 Ball: {score}%
-
-{status_emoji} {status_message}
-
-💡 *Tavsiya:* {recommendation}"""
+        lines = [
+            f"📊 <b>{esc(child_name)}ning natijasi:</b>",
+            "",
+            f"📚 Fan: {esc(subject)}",
+            f"✅ To'g'ri: {esc(correct)}/{esc(total)}",
+        ]
+        try:
+            if partial is not None and float(partial) > 0:
+                lines.append(f"🟡 Qisman to'g'ri: {esc(partial)}/{esc(total)}")
+        except (TypeError, ValueError):
+            pass
+        lines += [
+            f"📊 Ball: {score_text}%",
+            "",
+            f"{status_emoji} {status_message}",
+            "",
+            f"💡 <b>Tavsiya:</b> {esc(recommendation)}",
+        ]
+        text = "\n".join(lines)
 
         try:
-            await self.bot.send_message(
-                chat_id=parent.telegram_id,
-                text=text,
-                parse_mode="Markdown"
+            await send_html(
+                text,
+                send=functools.partial(self.bot.send_message, parent.telegram_id),
             )
             logger.info(f"Ota-onaga xabar yuborildi: {parent.telegram_id}")
         except Exception as e:

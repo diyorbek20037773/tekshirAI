@@ -4,6 +4,7 @@ import { Loader2, Eye, EyeOff } from 'lucide-react'
 import api from '../../api/client'
 import { saveSession } from '../../utils/session'
 import BiometricLogin from '../../components/BiometricLogin'
+import DemoLogin from '../../components/DemoLogin'
 
 // Brauzer (PWA) uchun kirish sahifasi — username + parol.
 export default function BrowserLogin() {
@@ -46,6 +47,11 @@ export default function BrowserLogin() {
           <h1 className="text-xl font-bold text-gray-800">TekshirAI</h1>
           <p className="text-sm text-gray-500">Hisobingizga kiring</p>
         </div>
+
+        <div className="mb-5">
+          <DemoLogin />
+        </div>
+        <p className="text-center text-xs text-gray-400 mb-3">yoki login va parol bilan</p>
 
         <form onSubmit={submit} className="space-y-3">
           <div>

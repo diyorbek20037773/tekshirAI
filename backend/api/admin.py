@@ -8,15 +8,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from pydantic import BaseModel
-from sqlalchemy import select, func, and_, desc, update
+from sqlalchemy import select, func, and_, desc, update, delete, or_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 from typing import Optional
 
 from backend.config import settings
 from backend.database import get_db
-from backend.models.user import User
+from backend.models.user import User, UserGameProfile
 from backend.models.submission import Submission
 from backend.models.rating import Rating
+from backend.models.conversation import Conversation
+from backend.models.classroom import Classroom, ClassroomStudent
+from backend.models.assignment import Assignment
 
 
 class RatingCreate(BaseModel):
@@ -50,6 +54,10 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 _admin_tokens: set[str] = set()
 
 
+def _admin_configured() -> bool:
+    return bool(settings.ADMIN_PASSWORD) and bool(settings.ADMIN_SECRET)
+
+
 def _generate_admin_token() -> str:
     """Parol+secret asosida deterministik token yaratish (restart ga chidamli)."""
     pwd = settings.ADMIN_PASSWORD or ""
@@ -59,18 +67,23 @@ def _generate_admin_token() -> str:
 
 def verify_admin_token(x_admin_token: str = Header(...)):
     """Admin tokenni tekshirish (barcha endpointlar uchun)."""
-    valid_token = _generate_admin_token()
-    # Deterministik token YOKI in-memory token (eski sessionlar uchun)
-    if x_admin_token != valid_token and x_admin_token not in _admin_tokens:
+    # Empty ADMIN_PASSWORD/ADMIN_SECRET used to yield a predictable token
+    # (HMAC of two empty strings) - refuse instead.
+    if not _admin_configured():
+        raise HTTPException(status_code=403, detail="Admin huquqi yo'q")
+    # Constant-time comparison (the token is deterministic per password+secret)
+    if not hmac.compare_digest(x_admin_token.encode(), _generate_admin_token().encode()):
         raise HTTPException(status_code=403, detail="Admin huquqi yo'q")
 
 
 @router.post("/login")
 async def admin_login(data: AdminLogin):
     """Admin login — parol + maxfiy so'z bilan."""
-    if not settings.ADMIN_PASSWORD or not settings.ADMIN_SECRET:
+    if not _admin_configured():
         raise HTTPException(status_code=500, detail="Admin login sozlanmagan (ADMIN_PASSWORD va ADMIN_SECRET o'rnating)")
-    if data.password != settings.ADMIN_PASSWORD or data.secret != settings.ADMIN_SECRET:
+    pwd_ok = hmac.compare_digest(data.password.encode(), settings.ADMIN_PASSWORD.encode())
+    sec_ok = hmac.compare_digest(data.secret.encode(), settings.ADMIN_SECRET.encode())
+    if not (pwd_ok and sec_ok):
         raise HTTPException(status_code=403, detail="Parol yoki maxfiy so'z noto'g'ri")
     # Deterministik token — restart bo'lganda ham ishlaydi
     token = _generate_admin_token()
@@ -161,21 +174,24 @@ async def get_admin_users(
     db: AsyncSession = Depends(get_db),
 ):
     """Barcha foydalanuvchilar ro'yxati + har birining submission soni."""
-    query = select(User)
+    # One GROUP BY subquery instead of one COUNT query per user
+    sub_counts = (
+        select(Submission.student_id, func.count(Submission.id).label("cnt"))
+        .where(Submission.status == "completed")
+        .group_by(Submission.student_id)
+        .subquery()
+    )
+    query = select(User, sub_counts.c.cnt).outerjoin(sub_counts, sub_counts.c.student_id == User.id)
     if role:
         query = query.where(User.role == role)
     if viloyat:
         query = query.where(User.viloyat == viloyat)
 
     result = await db.execute(query.order_by(User.created_at.desc()).limit(limit))
-    users = result.scalars().all()
+    rows = result.all()
 
     user_list = []
-    for u in users:
-        sub_count = await db.execute(
-            select(func.count()).select_from(Submission)
-            .where(Submission.student_id == u.id, Submission.status == "completed")
-        )
+    for u, cnt in rows:
         user_list.append({
             "id": str(u.id),
             "telegram_id": u.telegram_id,
@@ -190,7 +206,7 @@ async def get_admin_users(
             "tuman": u.tuman,
             "maktab": u.maktab,
             "phone_number": u.phone_number if hasattr(u, 'phone_number') else None,
-            "submission_count": sub_count.scalar() or 0,
+            "submission_count": cnt or 0,
             "created_at": u.created_at.isoformat() if u.created_at else None,
         })
 
@@ -199,13 +215,13 @@ async def get_admin_users(
 
 @router.put("/users/{user_id}")
 async def update_user(
-    user_id: str,
+    user_id: UUID,
     data: UserUpdate,
     _=Depends(verify_admin_token),
     db: AsyncSession = Depends(get_db),
 ):
     """Admin tomonidan foydalanuvchi ma'lumotlarini tahrirlash."""
-    result = await db.execute(select(User).where(User.id == UUID(user_id)))
+    result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi")
@@ -239,21 +255,85 @@ async def update_user(
     return {"status": "updated", "message": f"{user.full_name} yangilandi"}
 
 
+async def _delete_user_cascade(db: AsyncSession, uid: UUID) -> None:
+    """Delete a user and every row that points at it.
+
+    Several FKs to users.id have no ON DELETE rule (game profile, submissions,
+    conversations, classrooms, assignments, ratings, parent links), so a plain
+    session.delete(user) failed with an FK violation. Children go first.
+    Tables whose FK already has ON DELETE CASCADE / SET NULL in the DB
+    (classroom_students, webauthn_credentials, lab_attempts, *_directory) are
+    left to Postgres.
+    """
+    sync_off = {"synchronize_session": False}
+    own_sub_ids = select(Submission.id).where(Submission.student_id == uid)
+
+    # 1. Conversations: the user's own, and any on the user's submissions
+    await db.execute(
+        delete(Conversation).where(
+            or_(Conversation.student_id == uid, Conversation.submission_id.in_(own_sub_ids))
+        ).execution_options(**sync_off)
+    )
+    # 2. The user's submissions
+    await db.execute(delete(Submission).where(Submission.student_id == uid).execution_options(**sync_off))
+
+    # 3. Teacher-owned classrooms and assignments (other students' submissions are kept)
+    classroom_ids = select(Classroom.id).where(Classroom.teacher_id == uid)
+    assignment_ids = select(Assignment.id).where(
+        or_(Assignment.teacher_id == uid, Assignment.classroom_id.in_(classroom_ids))
+    )
+    await db.execute(
+        update(Submission).where(Submission.assignment_id.in_(assignment_ids))
+        .values(assignment_id=None).execution_options(**sync_off)
+    )
+    await db.execute(
+        update(Submission).where(Submission.classroom_id.in_(classroom_ids))
+        .values(classroom_id=None).execution_options(**sync_off)
+    )
+    await db.execute(
+        delete(Assignment).where(
+            or_(Assignment.teacher_id == uid, Assignment.classroom_id.in_(classroom_ids))
+        ).execution_options(**sync_off)
+    )
+    await db.execute(
+        delete(ClassroomStudent).where(
+            or_(ClassroomStudent.classroom_id.in_(classroom_ids), ClassroomStudent.student_id == uid)
+        ).execution_options(**sync_off)
+    )
+    await db.execute(delete(Classroom).where(Classroom.teacher_id == uid).execution_options(**sync_off))
+
+    # 4. Nullable references: parent links, ratings
+    await db.execute(
+        update(User).where(User.parent_id == uid).values(parent_id=None).execution_options(**sync_off)
+    )
+    await db.execute(
+        update(User).where(User.pending_parent_id == uid).values(pending_parent_id=None)
+        .execution_options(**sync_off)
+    )
+    await db.execute(
+        update(Rating).where(Rating.user_id == uid).values(user_id=None).execution_options(**sync_off)
+    )
+
+    # 5. Game profile, then the user (Core DELETE: no ORM relationship loading)
+    await db.execute(delete(UserGameProfile).where(UserGameProfile.user_id == uid).execution_options(**sync_off))
+    await db.execute(delete(User).where(User.id == uid).execution_options(**sync_off))
+    # Drop stale ORM objects for rows deleted above
+    db.expunge_all()
+
+
 @router.delete("/users/{user_id}")
 async def delete_user(
-    user_id: str,
+    user_id: UUID,
     _=Depends(verify_admin_token),
     db: AsyncSession = Depends(get_db),
 ):
     """Admin tomonidan foydalanuvchini o'chirish."""
-    result = await db.execute(select(User).where(User.id == UUID(user_id)))
-    user = result.scalar_one_or_none()
-    if not user:
+    result = await db.execute(select(User.full_name).where(User.id == user_id))
+    name = result.scalar_one_or_none()
+    if name is None:
         raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi")
 
-    name = user.full_name
-    await db.delete(user)
-    await db.flush()
+    await _delete_user_cascade(db, user_id)
     return {"status": "deleted", "message": f"{name} o'chirildi"}
 
 
@@ -335,13 +415,13 @@ async def get_pending_directors(_=Depends(verify_admin_token), db: AsyncSession 
 
 @router.post("/approve-director")
 async def approve_director(
-    director_id: str = Query(...),
+    director_id: UUID = Query(...),
     approve: bool = Query(True),
     _=Depends(verify_admin_token),
     db: AsyncSession = Depends(get_db),
 ):
     """Direktorni tasdiqlash yoki rad etish."""
-    result = await db.execute(select(User).where(User.id == UUID(director_id)))
+    result = await db.execute(select(User).where(User.id == director_id))
     director = result.scalar_one_or_none()
 
     if not director:
@@ -352,9 +432,9 @@ async def approve_director(
         await db.flush()
         return {"status": "approved", "message": f"{director.full_name} tasdiqlandi"}
     else:
-        await db.delete(director)
-        await db.flush()
-        return {"status": "rejected", "message": f"{director.full_name} rad etildi"}
+        name = director.full_name
+        await _delete_user_cascade(db, director.id)
+        return {"status": "rejected", "message": f"{name} rad etildi"}
 
 
 # ============================================================
@@ -400,6 +480,7 @@ async def get_submissions_stats(_=Depends(verify_admin_token), db: AsyncSession 
 
     recent = await db.execute(
         select(Submission, User.full_name, User.username, User.grade.label("user_grade"), User.maktab)
+        .options(defer(Submission.image_url))
         .join(User, Submission.student_id == User.id)
         .where(Submission.status == "completed")
         .order_by(desc(Submission.created_at))

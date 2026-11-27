@@ -47,7 +47,11 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Relationships
-    submissions = relationship("Submission", back_populates="student", lazy="selectin")
+    # lazy="select" (not selectin): every select(User) used to pull all of the
+    # user's submissions (with base64 images) plus their chained relations.
+    # Load explicitly with selectinload(User.submissions) where needed.
+    # passive_deletes: deleting a User must not lazy-load submissions (async).
+    submissions = relationship("Submission", back_populates="student", lazy="select", passive_deletes=True)
     game_profile = relationship("UserGameProfile", back_populates="user", uselist=False, lazy="selectin")
 
     __table_args__ = (

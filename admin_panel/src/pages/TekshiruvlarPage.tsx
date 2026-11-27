@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   BarChart3, BookOpen, TrendingUp, RefreshCw, Award
 } from 'lucide-react';
@@ -31,26 +31,25 @@ export default function TekshiruvlarPage({ adminId }: Props) {
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchData = async () => {
-    try {
-      const headers = { 'X-Admin-Token': adminId };
-      const [statsRes, activeRes] = await Promise.all([
-        fetch(`${API_BASE}/api/admin/submissions-stats`, { headers }),
-        fetch(`${API_BASE}/api/admin/active-users`, { headers }),
-      ]);
-      if (statsRes.ok) setStats(await statsRes.json());
-      if (activeRes.ok) setActiveUsers(await activeRes.json());
-    } catch (err) {
-      console.error(err);
-    }
-    setLoading(false);
-  };
+  const fetchData = useCallback(() => {
+    const headers = { 'X-Admin-Token': adminId };
+    Promise.all([
+      fetch(`${API_BASE}/api/admin/submissions-stats`, { headers }).then(r => (r.ok ? r.json() : null)),
+      fetch(`${API_BASE}/api/admin/active-users`, { headers }).then(r => (r.ok ? r.json() : null)),
+    ])
+      .then(([statsData, activeData]: [SubStats | null, ActiveUser[] | null]) => {
+        if (statsData) setStats(statsData);
+        if (activeData) setActiveUsers(activeData);
+      })
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
+  }, [adminId]);
 
   useEffect(() => {
     fetchData();
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
-  }, [adminId]);
+  }, [fetchData]);
 
   if (loading) return (
     <div className="flex-1 flex items-center justify-center">
@@ -71,7 +70,7 @@ export default function TekshiruvlarPage({ adminId }: Props) {
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-8 py-6">
+      <div className="bg-white border-b border-slate-200 px-4 py-4 sm:px-8 sm:py-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-800">Tekshiruvlar</h1>
@@ -83,7 +82,7 @@ export default function TekshiruvlarPage({ adminId }: Props) {
         </div>
       </div>
 
-      <div className="p-8 space-y-8">
+      <div className="p-4 sm:p-8 space-y-6 sm:space-y-8">
         {/* KPI */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl p-5 text-white">

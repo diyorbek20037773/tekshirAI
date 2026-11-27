@@ -70,6 +70,7 @@ async def lifespan(app: FastAPI):
             import backend.models.assignment
             import backend.models.lesson
             import backend.models.webauthn
+            import backend.models.lab
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
                 # Yangi ustunlar qo'shish (create_all mavjud jadvalga ustun qo'shmaydi)
@@ -95,6 +96,8 @@ async def lifespan(app: FastAPI):
                     # Submission ↔ Assignment bog'lanishi (o'qituvchi topshiriq natijalarini ko'rishi uchun)
                     "ALTER TABLE submissions ADD COLUMN IF NOT EXISTS assignment_id UUID REFERENCES assignments(id) ON DELETE SET NULL",
                     "CREATE INDEX IF NOT EXISTS ix_submissions_assignment_id ON submissions (assignment_id)",
+                    # Virtual laboratoriya topshiriqlari
+                    "ALTER TABLE assignments ADD COLUMN IF NOT EXISTS lab_experiment VARCHAR(64)",
                 ]
                 for sql in migrations:
                     try:
@@ -151,13 +154,20 @@ app = FastAPI(
     description="O'zbekiston maktab o'quvchilari uchun AI asosida uyga vazifalarni tekshirish",
     version="1.0.0",
     lifespan=lifespan,
+    # Hide the interactive API docs / schema in production
+    docs_url=None if settings.APP_ENV in ("production", "prod") else "/docs",
+    redoc_url=None if settings.APP_ENV in ("production", "prod") else "/redoc",
+    openapi_url=None if settings.APP_ENV in ("production", "prod") else "/openapi.json",
 )
 
 # CORS
 app.add_middleware(
     CORSMiddleware,
+    # "*" kept: the SPA, admin panel and Telegram Mini App are same-origin in prod and
+    # Railway's CORS_ORIGINS value is unknown. Credentials off: no flow uses cookies, and
+    # "*" + credentials made Starlette reflect any Origin with credentials allowed.
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -169,6 +179,18 @@ app.include_router(api_router)
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "bot_running": bot_app is not None}
+
+
+def _safe_static_path(base: Path, rel: str) -> Path | None:
+    """Resolve rel inside base; return None for missing files or anything escaping base (../, absolute paths)."""
+    try:
+        root = base.resolve()
+        candidate = (root / rel.lstrip("/\\")).resolve()
+    except (OSError, ValueError):
+        return None
+    if not candidate.is_relative_to(root) or not candidate.is_file():
+        return None
+    return candidate
 
 
 # Admin panel static fayllar
@@ -184,8 +206,8 @@ if FRONTEND_DIR.exists() and (FRONTEND_DIR / "assets").exists():
         """Admin panel SPA serve"""
         if not ADMIN_DIR.exists():
             return {"detail": "Admin panel build qilinmagan"}
-        file_path = ADMIN_DIR / full_path
-        if file_path.exists() and file_path.is_file():
+        file_path = _safe_static_path(ADMIN_DIR, full_path)
+        if file_path:
             return FileResponse(file_path)
         return FileResponse(ADMIN_DIR / "index.html")
 
@@ -201,13 +223,13 @@ if FRONTEND_DIR.exists() and (FRONTEND_DIR / "assets").exists():
             admin_path = full_path[6:]  # "admin/" dan keyin
             if admin_path.startswith("/"):
                 admin_path = admin_path[1:]
-            file_path = ADMIN_DIR / admin_path
-            if admin_path and file_path.exists() and file_path.is_file():
+            file_path = _safe_static_path(ADMIN_DIR, admin_path) if admin_path else None
+            if file_path:
                 return FileResponse(file_path)
             return FileResponse(ADMIN_DIR / "index.html")
 
-        file_path = FRONTEND_DIR / full_path
-        if file_path.exists() and file_path.is_file():
+        file_path = _safe_static_path(FRONTEND_DIR, full_path)
+        if file_path:
             return FileResponse(file_path)
 
         return FileResponse(FRONTEND_DIR / "index.html")

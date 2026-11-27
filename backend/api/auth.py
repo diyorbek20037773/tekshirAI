@@ -1,5 +1,6 @@
 """JWT autentifikatsiya — login/register."""
 
+import asyncio
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -77,37 +78,21 @@ async def get_current_user(
 
 @router.post("/register", response_model=Token)
 async def register(data: TeacherRegister, db: AsyncSession = Depends(get_db)):
-    """O'qituvchi ro'yxatdan o'tishi (dashboard uchun)."""
-    # Username tekshirish
-    existing = await db.execute(
-        select(User).where(User.username == data.username)
-    )
-    if existing.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail="Bu username band")
-
-    user = User(
-        telegram_id=0,  # Dashboard foydalanuvchisi, telegram_id kerak emas
-        username=data.username,
-        full_name=data.full_name,
-        role="teacher",
-        subject=data.subject,
-    )
-    db.add(user)
-    await db.flush()
-
-    token = create_access_token({"sub": str(user.id)})
-    return {"access_token": token, "token_type": "bearer"}
+    """Legacy endpoint — disabled: it created password-less teachers. Use /browser-register."""
+    raise HTTPException(status_code=410, detail="Bu usul o'chirilgan. /api/auth/browser-register dan foydalaning")
 
 
 @router.post("/login", response_model=Token)
 async def login(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
-    """O'qituvchi login (dashboard uchun)."""
+    """O'qituvchi login (dashboard uchun). Parol majburiy tekshiriladi."""
     result = await db.execute(
-        select(User).where(User.username == form.username)
+        select(User).where(func.lower(User.username) == form.username.strip().lower(),
+                           User.password_hash.is_not(None))
     )
-    user = result.scalar_one_or_none()
+    user = result.scalars().first()
 
-    if not user or user.role != "teacher":
+    if (not user or user.role != "teacher"
+            or not pwd_context.verify(form.password, user.password_hash)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Noto'g'ri login yoki parol",
@@ -167,10 +152,14 @@ async def browser_register(data: BrowserRegister, db: AsyncSession = Depends(get
     row = await db.execute(select(func.min(User.telegram_id)))
     synthetic_id = min(row.scalar() or 0, 0) - 1
 
+    # bcrypt is CPU-bound (~100-300 ms); run it off the event loop so the API
+    # and the in-process Telegram bot keep responding.
+    password_hash = await asyncio.to_thread(pwd_context.hash, data.password)
+
     user = User(
         telegram_id=synthetic_id,
         username=uname,
-        password_hash=pwd_context.hash(data.password),
+        password_hash=password_hash,
         full_name=data.full_name,
         role=data.role,
         gender=data.gender,
@@ -210,7 +199,8 @@ async def browser_login(data: BrowserLogin, db: AsyncSession = Depends(get_db)):
     )
     user = result.scalars().first()
 
-    if not user or not user.password_hash or not pwd_context.verify(data.password, user.password_hash):
+    if (not user or not user.password_hash
+            or not await asyncio.to_thread(pwd_context.verify, data.password, user.password_hash)):
         raise HTTPException(status_code=401, detail="Noto'g'ri login yoki parol")
 
     # Direktor admin tasdig'idan o'tmaguncha kira olmaydi

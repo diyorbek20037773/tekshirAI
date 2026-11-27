@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Building2, CheckCircle, XCircle, RefreshCw, Clock } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -23,23 +23,19 @@ export default function DirektorlarPage({ adminId }: Props) {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  const fetchPending = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/api/admin/pending-directors`, {
-        headers: { 'X-Admin-Token': adminId },
-      });
-      if (res.ok) setPending(await res.json());
-    } catch (err) {
-      console.error(err);
-    }
-    setLoading(false);
-  };
+  const fetchPending = useCallback(() => {
+    fetch(`${API_BASE}/api/admin/pending-directors`, { headers: { 'X-Admin-Token': adminId } })
+      .then(res => (res.ok ? res.json() : null))
+      .then((data: PendingDirector[] | null) => { if (data) setPending(data); })
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
+  }, [adminId]);
 
   useEffect(() => {
     fetchPending();
     const interval = setInterval(fetchPending, 15000);
     return () => clearInterval(interval);
-  }, [adminId]);
+  }, [fetchPending]);
 
   const handleAction = async (directorId: string, approve: boolean) => {
     setActionLoading(directorId);
@@ -60,7 +56,7 @@ export default function DirektorlarPage({ adminId }: Props) {
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-8 py-6">
+      <div className="bg-white border-b border-slate-200 px-4 py-4 sm:px-8 sm:py-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-800">Direktorlar</h1>
@@ -72,7 +68,7 @@ export default function DirektorlarPage({ adminId }: Props) {
         </div>
       </div>
 
-      <div className="p-8 space-y-6">
+      <div className="p-4 sm:p-8 space-y-6">
         {/* Kutilayotgan direktorlar */}
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3">

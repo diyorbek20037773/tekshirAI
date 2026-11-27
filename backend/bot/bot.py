@@ -21,7 +21,9 @@ from backend.bot.handlers.chat import (
     handle_chat_message,
     handle_chat_quick_button,
     handle_chat_resolved,
+    tushundim_command,
 )
+from backend.bot.messages import HELP_MESSAGE, ERROR_NOT_IMAGE
 from backend.bot.handlers.stats import stats_command
 from backend.bot.handlers.parent import connect_child, myid_command
 from backend.services.notification import notification_service
@@ -44,6 +46,9 @@ def create_bot() -> Application:
         .token(settings.TELEGRAM_BOT_TOKEN)
         .request(request)
         .get_updates_request(request)
+        # Grading takes 15-30s; without this one user's photo blocks everyone else's updates.
+        # Every handler opens its own `async with async_session()`, so no session is shared.
+        .concurrent_updates(True)
         .build()
     )
 
@@ -55,6 +60,9 @@ def create_bot() -> Application:
     app.add_handler(CommandHandler("stats", stats_command))
     app.add_handler(CommandHandler("connect", connect_child))
     app.add_handler(CommandHandler("myid", myid_command))
+    app.add_handler(CommandHandler("help", help_command))
+    # /tushundim is a command, so the TEXT & ~COMMAND handler below never sees it
+    app.add_handler(CommandHandler("tushundim", tushundim_command))
 
     # === Registration (ConversationHandler) ===
     app.add_handler(get_registration_handler())
@@ -63,7 +71,15 @@ def create_bot() -> Application:
     app.add_handler(MessageHandler(filters.CONTACT, handle_contact))
 
     # === Photo handler (asosiy — rasm tekshirish) ===
-    app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
+    # Rasm fayl (document) sifatida yuborilsa ham shu handler ishlaydi
+    app.add_handler(MessageHandler(
+        filters.UpdateType.MESSAGE & (filters.PHOTO | filters.Document.IMAGE),
+        handle_photo,
+    ))
+    app.add_handler(MessageHandler(
+        filters.UpdateType.MESSAGE & filters.Document.ALL & ~filters.Document.IMAGE,
+        _handle_non_image_document,
+    ))
 
     # === Callback Query handlers ===
     # Rozilik (consent)
@@ -81,8 +97,14 @@ def create_bot() -> Application:
     # === Matnli xabar handler (suhbat uchun) ===
     # Bu handler eng oxirida — suhbat faol bo'lsa, xabarni oladi
     app.add_handler(MessageHandler(
-        filters.TEXT & ~filters.COMMAND,
+        filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND,
         _handle_text_message,
+    ))
+
+    # Noma'lum buyruqlar — jim qolmaslik uchun
+    app.add_handler(MessageHandler(
+        filters.UpdateType.MESSAGE & filters.COMMAND,
+        _handle_unknown_command,
     ))
 
     # Global error handler — tarmoq xatolari botni o'chirib qo'ymasin
@@ -116,7 +138,7 @@ async def _handle_text_message(update, context):
             return
 
     # Bosh menyu tugmalari
-    text = update.message.text
+    text = update.message.text or ""
     if "Vazifa yuborish" in text:
         await update.message.reply_text("📸 Daftaringizni suratga olib yuboring!")
     elif "Statistika" in text:
@@ -124,16 +146,26 @@ async def _handle_text_message(update, context):
     elif "Yutuqlarim" in text:
         await stats_command(update, context)
     elif "Yordam" in text:
+        await help_command(update, context)
+    else:
         await update.message.reply_text(
-            "📚 *TekshirAI yordam:*\n\n"
-            "📸 Daftar suratini yuboring — tekshirib beraman\n"
-            "/stats — Statistikangiz\n"
-            "/myid — Telegram ID\n"
-            "/connect — Farzandni bog'lash (ota-onalar uchun)\n"
-            "/start — Qayta boshlash\n\n"
-            "Savol bo'lsa: @tekshirai\\_support",
-            parse_mode="Markdown",
+            "📸 Tekshirish uchun daftar suratini yuboring. Buyruqlar ro'yxati: /help"
         )
+
+
+async def help_command(update, context):
+    """/help — qisqa yordam (o'zbek tilida)."""
+    await update.effective_message.reply_text(HELP_MESSAGE, parse_mode="HTML")
+
+
+async def _handle_non_image_document(update, context):
+    """Rasm bo'lmagan fayl yuborilganda."""
+    await update.message.reply_text(ERROR_NOT_IMAGE)
+
+
+async def _handle_unknown_command(update, context):
+    """Ro'yxatda yo'q buyruq."""
+    await update.message.reply_text("Bunday buyruq yo'q. Mavjud buyruqlar: /help")
 
 
 if __name__ == "__main__":
