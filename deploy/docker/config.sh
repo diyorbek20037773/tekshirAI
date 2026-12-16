@@ -19,9 +19,9 @@ APP_PORT="${APP_PORT:-8010}"        # FastAPI: API + main SPA + /admin + Mini Ap
 WEB_PORT="${WEB_PORT:-8011}"        # our nginx: marketing website + ministry dashboard
 # Admin rule: publish ONLY on 127.0.0.1 (deploy.sh refuses anything else).
 BIND_ADDR="127.0.0.1"
-# Name of the admin's external Docker network that Caddy is on (empty = not used).
+# Name of the admin's external Docker network that Caddy is on (airnet: "edge"; empty = not used).
 # When set, app/web also join it with the aliases tekshirai-app / tekshirai-web.
-CADDY_NETWORK="${CADDY_NETWORK:-}"
+CADDY_NETWORK="${CADDY_NETWORK:-edge}"
 
 # ---- Resource limits on the shared box --------------------------------------
 # Server: 2 CPU, 3.8 GiB RAM shared with other projects. Our total stays ~1.1 GiB:

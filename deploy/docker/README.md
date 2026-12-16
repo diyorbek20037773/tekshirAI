@@ -172,6 +172,8 @@ rm monitor/pause
 >
 > Xotira limitlari: app 768 MB, db 256 MB, web 64 MB. Crontab'da 2 ta qator bor: har 5 daqiqada monitoring va har kuni soat 03:17 da `pg_dump`.
 >
+> **Hozirgi holat (2026-12-16, ulangan):** B variant. `compose.vars` da `CADDY_NETWORK=edge` (`config.sh` dagi standart qiymat ham shu). Sayt fayli: `/srv/edge/sites/tekshirai.caddy`, uning nusxasi repoda `deploy/docker/caddy/tekshirai.caddy`. Faylni o'zgartirgandan keyin: `docker exec <caddy> caddy validate ...`, so'ng `caddy reload ...`. Sertifikatlar Let's Encrypt'dan, Caddy ularni o'zi yangilaydi.
+>
 > **Caddy haqida.** Caddy konteynerda ishlagani uchun, uning ichidan `127.0.0.1:8010` hostga emas, konteynerning o'ziga qaraydi. Shuning uchun quyidagi variantlardan birini tanlashingizni so'raymiz:
 >
 > **A) Caddy'ni bizning tarmoqqa ulash (tavsiya, bizning tomonda o'zgarish yo'q):**

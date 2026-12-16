@@ -1,0 +1,26 @@
+# TekshirAI — manba: /srv/tekshirai (repo: deploy/docker/caddy/tekshirai.caddy).
+# Konteynerlar "edge" tarmog'ida (compose.vars: CADDY_NETWORK=edge).
+tekshirai.uz, www.tekshirai.uz, dashboard.tekshirai.uz {
+	encode gzip
+	reverse_proxy tekshirai-web:8080
+}
+
+app.tekshirai.uz {
+	encode gzip
+	request_body {
+		max_size 25MB
+	}
+	# Gemini tekshiruvi 20-60 s, ko'p sahifali tekshiruv undan uzoq davom etadi
+	reverse_proxy tekshirai-app:8000 {
+		transport http {
+			read_timeout 180s
+			write_timeout 180s
+		}
+	}
+	# Hash'li fayllar abadiy keshlanadi; SPA sahifalari, sw.js, manifest esa keshlanmaydi,
+	# aks holda PWA eski build'da qolib ketadi.
+	@hashed path /assets/* /admin/assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@entry not path /assets/* /admin/assets/* /api/* /lesson-models/* /mediapipe/* /lab-voice/* /lab-hands/* /avatars/*
+	header @entry Cache-Control "no-cache, no-store, must-revalidate"
+}
