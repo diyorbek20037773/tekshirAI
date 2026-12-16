@@ -18,19 +18,74 @@ logging.basicConfig(
     level=logging.INFO,
 )
 logger = logging.getLogger(__name__)
+# httpx logs every request URL at INFO, and Telegram Bot API URLs contain the bot token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 # Frontend va Admin build papkalari
 FRONTEND_DIR = Path(__file__).parent.parent / "frontend" / "dist"
 ADMIN_DIR = Path(__file__).parent.parent / "admin_panel" / "dist"
 
-# Bot instance (global)
+# Bot instance (global). Set only once polling has really started, so /api/health is honest.
 bot_app = None
+_bot_task: asyncio.Task | None = None
+
+
+def _redact(text: str) -> str:
+    token = settings.TELEGRAM_BOT_TOKEN
+    return text.replace(token, "<token>") if token else text
+
+
+async def _stop_bot(app_) -> None:
+    """Stop/shutdown a bot Application whatever state it reached."""
+    try:
+        if app_.updater and app_.updater.running:
+            await app_.updater.stop()
+        if app_.running:
+            await app_.stop()
+        await app_.shutdown()
+    except Exception as e:
+        logger.warning(f"Bot to'xtatishda xato: {type(e).__name__}: {_redact(str(e))}")
+
+
+async def _run_bot_with_retry() -> None:
+    """Start bot polling in the background. Network errors at boot (e.g. the container's
+    network not ready yet) are retried with backoff instead of leaving the bot dead."""
+    global bot_app
+    from telegram.error import InvalidToken
+    from backend.bot.bot import create_bot
+
+    delay, attempt = 5, 0
+    while True:
+        attempt += 1
+        app_ = create_bot()
+        try:
+            await app_.initialize()
+            await app_.start()
+            await app_.updater.start_polling(drop_pending_updates=True)
+            bot_app = app_
+            logger.info("Telegram bot ishga tushdi (polling mode)")
+            return
+        except asyncio.CancelledError:
+            await _stop_bot(app_)
+            raise
+        except InvalidToken:
+            logger.error("Bot ishga tushmadi: TELEGRAM_BOT_TOKEN noto'g'ri yoki bekor qilingan")
+            await _stop_bot(app_)
+            return
+        except Exception as e:
+            logger.error(
+                f"Bot ishga tushirishda xato (urinish {attempt}): {type(e).__name__}: "
+                f"{_redact(str(e))} — {delay}s dan keyin qayta uriniladi"
+            )
+            await _stop_bot(app_)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 60)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup: bot ishga tushirish. Shutdown: bot to'xtatish."""
-    global bot_app
+    global bot_app, _bot_task
 
     logger.info("TekshirAI backend ishga tushmoqda...")
     logger.info(f"Environment: {settings.APP_ENV}")
@@ -120,31 +175,25 @@ async def lifespan(app: FastAPI):
             if attempt < 2:
                 await asyncio.sleep(2)
 
-    # Telegram bot ishga tushirish
+    # Telegram bot ishga tushirish (fonda, qayta urinish bilan)
     if settings.TELEGRAM_BOT_TOKEN:
-        try:
-            from backend.bot.bot import create_bot
-            bot_app = create_bot()
-            await bot_app.initialize()
-            await bot_app.start()
-            await bot_app.updater.start_polling(drop_pending_updates=True)
-            logger.info("Telegram bot ishga tushdi (polling mode)")
-        except Exception as e:
-            logger.error(f"Bot ishga tushirishda xato: {e}")
+        _bot_task = asyncio.create_task(_run_bot_with_retry())
     else:
         logger.warning("TELEGRAM_BOT_TOKEN yo'q, bot ishga tushmaydi")
 
     yield
 
     # Bot to'xtatish
-    if bot_app:
+    if _bot_task and not _bot_task.done():
+        _bot_task.cancel()
         try:
-            await bot_app.updater.stop()
-            await bot_app.stop()
-            await bot_app.shutdown()
-            logger.info("Telegram bot to'xtatildi")
-        except Exception as e:
-            logger.error(f"Bot to'xtatishda xato: {e}")
+            await _bot_task
+        except asyncio.CancelledError:
+            pass
+    if bot_app:
+        await _stop_bot(bot_app)
+        bot_app = None
+        logger.info("Telegram bot to'xtatildi")
 
     logger.info("TekshirAI backend to'xtatilmoqda...")
 

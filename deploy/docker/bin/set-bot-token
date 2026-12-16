@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# /srv/tekshirai/bin/set-bot-token — the OWNER sets the Telegram bot token on the server.
+# The token is read without echo, never lands in shell history or on screen,
+# is format-checked, written to .env, and the app is recreated so it takes effect.
+#   /srv/tekshirai/bin/set-bot-token
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="$ROOT/.env"
+[ -f "$ENV_FILE" ] || { echo "Xato: $ENV_FILE topilmadi"; exit 1; }
+
+printf 'BotFather bergan tokenni qo'"'"'ying (ekranda ko'"'"'rinmaydi), keyin Enter: '
+IFS= read -rs T || [ -n "${T:-}" ]; echo
+T="$(printf '%s' "$T" | tr -d '[:space:]')"
+if ! [[ "$T" =~ ^[0-9]{6,12}:[A-Za-z0-9_-]{30,40}$ ]]; then
+  echo "Xato: bu Telegram tokeniga o'xshamaydi (ko'rinishi: 1234567890:AAH...). Hech narsa o'zgarmadi."
+  exit 2
+fi
+
+tmp="$(mktemp "$ROOT/.env.XXXXXX")"
+chmod 600 "$tmp"
+if grep -q '^TELEGRAM_BOT_TOKEN=' "$ENV_FILE"; then
+  awk -v t="$T" 'BEGIN{d=0} /^TELEGRAM_BOT_TOKEN=/{ if(!d){print "TELEGRAM_BOT_TOKEN=" t; d=1}; next } {print}' "$ENV_FILE" > "$tmp"
+else
+  { cat "$ENV_FILE"; echo "TELEGRAM_BOT_TOKEN=$T"; } > "$tmp"
+fi
+mv "$tmp" "$ENV_FILE"
+unset T
+echo "Token saqlandi. Ilova qayta ishga tushirilmoqda (~1 daqiqa)..."
+
+"$ROOT/bin/dc" up -d --no-deps --force-recreate app </dev/null >/dev/null 2>&1
+for _ in $(seq 1 36); do
+  s="$(docker inspect -f '{{.State.Health.Status}}' tekshirai-app-1 2>/dev/null || true)"
+  [ "$s" = healthy ] && break
+  sleep 5
+done
+h="$(curl -s --max-time 5 http://127.0.0.1:${APP_PORT:-8010}/api/health || true)"
+case "$h" in
+  *'"bot_running":true'*) echo "TAYYOR: bot ishlayapti." ;;
+  *) [ -n "$h" ] || h="javob yo'q"
+     echo "Ilova holati: $h. Bot ishga tushmadi: token to'g'riligini tekshiring yoki loglarni ko'ring: $ROOT/bin/dc logs --tail 50 app" ;;
+esac
