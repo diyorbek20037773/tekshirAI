@@ -1,51 +1,63 @@
-# TekshirAI: deploy the app (FastAPI + frontend + admin panel) to the airnet.uz VPS.
+# TekshirAI: deploy to the shared airnet VPS with Docker Compose (deploy/docker/deploy.sh).
 #
-# - Automatic: after the "CI" workflow succeeds for a push to main.
-# - Manual: Actions -> "Deploy app to VPS" -> Run workflow. Optional "ref" = an older commit
-#   SHA or tag to roll back to (that commit must contain deploy/vps).
+# - app: automatic after the "CI" workflow succeeds for a push to main, or manual.
+#   Runs `deploy/docker/deploy.sh app --build`: new image tekshirai-app:<ts>, health gate
+#   (/api/health + /api/lessons/subjects), automatic rollback to the previous image.
+# - web: automatic on a push to main that touches website/ or vazirlik-dashboard/, or manual.
+#   Runs `deploy/docker/deploy.sh web`: builds both sites, swaps them, checks via Host header.
+# - Manual: Actions -> "Deploy to VPS" -> Run workflow (target app/web/all, optional ref =
+#   an older commit SHA or tag to roll back to; that commit must contain deploy/docker).
 #
-# Uses deploy/vps/deploy.sh app --build: new release dir, its own venv, health check
-# (/api/health + /api/lessons/subjects), automatic rollback to the previous release on failure.
-# GLB lesson models are not in git: they stay in /opt/tekshirai/shared/lesson-models on the
-# server and are hard-linked into each release.
-#
-# Repository secrets (see deploy/vps/CI_CD.md): VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_KNOWN_HOSTS.
-name: Deploy app to VPS
+# GLB lesson models are not in git: they stay in /srv/tekshirai/shared/lesson-models.
+# Repository secrets (see deploy/docker/CI_CD.md): VPS_HOST, VPS_USER (= tekshirai),
+# VPS_SSH_KEY, VPS_KNOWN_HOSTS. Automatic runs need the repo variable DEPLOY_ENABLED=true.
+name: Deploy to VPS
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "vazirlik-dashboard/**"
   workflow_dispatch:
     inputs:
+      target:
+        description: "What to deploy"
+        type: choice
+        options: [app, web, all]
+        default: app
       ref:
-        description: "Commit SHA, tag or branch to deploy (empty = main). Use an older SHA to roll back."
+        description: "Commit SHA, tag or branch (empty = main). Use an older SHA to roll back."
         required: false
         default: ""
 
 permissions:
   contents: read
 
-# Never run two deploys at once; a queued deploy waits for the running one.
+# One deploy at a time on the server; a queued run waits for the running one.
 concurrency:
-  group: deploy-vps-app
+  group: deploy-vps
   cancel-in-progress: false
 
+env:
+  DEPLOY_REF: ${{ github.event.workflow_run.head_sha || inputs.ref || github.sha }}
+
 jobs:
-  deploy:
-    # Auto-deploy stays off until the repo variable DEPLOY_ENABLED=true is set
-    # (Settings -> Secrets and variables -> Actions -> Variables), after the VPS_* secrets exist.
+  app:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'app' || inputs.target == 'all')) ||
+      (github.event_name == 'workflow_run' && vars.DEPLOY_ENABLED == 'true' &&
        github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || inputs.ref || github.ref }}
+          ref: ${{ env.DEPLOY_REF }}
 
       - uses: actions/setup-node@v4
         with:
@@ -72,14 +84,66 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
-      - name: Deploy (deploy.sh app --build)
+      - name: Deploy app (deploy/docker/deploy.sh app --build)
         env:
           SERVER_IP: ${{ secrets.VPS_HOST }}
           SSH_USER: ${{ secrets.VPS_USER }}
           SSH_HOSTKEY_CHECK: "yes"
         run: |
           export SSH_KEY="$HOME/.ssh/tekshirai_ci"
-          bash deploy/vps/deploy.sh app --build
+          bash deploy/docker/deploy.sh app --build
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/tekshirai_ci
+
+  web:
+    needs: app
+    # Runs after app when both are deployed (target=all); also when app was skipped.
+    if: >-
+      !cancelled() && needs.app.result != 'failure' && (
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'web' || inputs.target == 'all')) ||
+      (github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"   # the dashboard's Vite needs Node 20.19+ / 22.12+
+          cache: npm
+          cache-dependency-path: |
+            website/package-lock.json
+            vazirlik-dashboard/package-lock.json
+
+      - name: Install site dependencies
+        run: |
+          (cd website && npm ci)
+          (cd vazirlik-dashboard && npm ci)
+
+      - name: SSH key and pinned host key
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          [ -n "$VPS_SSH_KEY" ] && [ -n "$VPS_KNOWN_HOSTS" ] || { echo "::error::VPS_SSH_KEY / VPS_KNOWN_HOSTS secrets are not set"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/tekshirai_ci
+          chmod 600 ~/.ssh/tekshirai_ci
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy website + dashboard (deploy/docker/deploy.sh web)
+        env:
+          SERVER_IP: ${{ secrets.VPS_HOST }}
+          SSH_USER: ${{ secrets.VPS_USER }}
+          SSH_HOSTKEY_CHECK: "yes"
+        run: |
+          export SSH_KEY="$HOME/.ssh/tekshirai_ci"
+          bash deploy/docker/deploy.sh web
 
       - name: Remove SSH key
         if: always()

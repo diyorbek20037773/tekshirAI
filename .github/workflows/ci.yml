@@ -1,12 +1,19 @@
 # TekshirAI CI: backend compile + import check, main frontend build, admin panel lint + build.
-# Runs on every pull request and on push to main. deploy.yml deploys to the VPS only after
-# this workflow succeeds on main.
+# Runs on every pull request and on push to main. deploy.yml deploys the app to the VPS
+# (deploy/docker) only after this workflow succeeds on main. Pushes that only touch the
+# website/dashboard or docs skip CI here, so they don't redeploy the app; deploy.yml
+# deploys those sites itself.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - "website/**"
+      - "vazirlik-dashboard/**"
+      - "TEKSHIRAI_WEBSITE/**"
+      - "**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -26,7 +33,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"   # same as the VPS (deploy/vps/config.sh PYTHON_VERSION)
+          python-version: "3.11"   # same as the app image (deploy/docker/Dockerfile)
           cache: pip
           cache-dependency-path: requirements.txt
 

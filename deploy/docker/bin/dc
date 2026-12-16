@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# /srv/tekshirai/bin/dc — docker compose for TekshirAI ONLY.
+# Always project "tekshirai", always /srv/tekshirai, compose.vars exported first.
+#   /srv/tekshirai/bin/dc ps
+#   /srv/tekshirai/bin/dc logs --tail 200 app
+#   /srv/tekshirai/bin/dc up -d --no-deps --force-recreate app   (after editing .env)
+# Shared server: never run compose (or any prune) for anything outside this directory.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+# Non-secret settings (APP_TAG, ports, bind address, limits). Exported so they win
+# over anything with the same name in .env.
+# shellcheck source=/dev/null
+if [ -f compose.vars ]; then set -a; . ./compose.vars; set +a; fi
+files=(-f docker-compose.yml)
+if [ -n "${CADDY_NETWORK:-}" ]; then files+=(-f docker-compose.caddy.yml); fi
+if [ "${MONITOR_MODE:-cron}" = "sidecar" ]; then export COMPOSE_PROFILES=monitor; fi
+exec docker compose -p tekshirai --project-directory "$ROOT" "${files[@]}" "$@"

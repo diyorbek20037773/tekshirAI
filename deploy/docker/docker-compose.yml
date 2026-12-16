@@ -1,0 +1,175 @@
+# TekshirAI on the shared airnet VPS — Docker Compose, project "tekshirai".
+#
+# Lives in /srv/tekshirai on the server. Always run it through /srv/tekshirai/bin/dc
+# (= docker compose -p tekshirai, this directory, compose.vars loaded). Never run
+# compose for any other project or path from our login.
+#
+# Server layout (created by `deploy/docker/deploy.sh init`):
+#   /srv/tekshirai/docker-compose.yml        this file
+#   /srv/tekshirai/docker-compose.caddy.yml  only used when CADDY_NETWORK is set
+#   /srv/tekshirai/compose.vars              non-secret: APP_TAG, ports, bind address, limits
+#   /srv/tekshirai/.env                      secrets (chmod 600, never in git): app env + POSTGRES_PASSWORD
+#   /srv/tekshirai/releases/<ts>/            build context of tekshirai-app:<ts> (source + Dockerfile)
+#   /srv/tekshirai/shared/lesson-models/     GLB files (not in git), bind-mounted read-only
+#   /srv/tekshirai/web/{website,dashboard}/  static builds served by the web container
+#   /srv/tekshirai/nginx/default.conf        web container config
+#   /srv/tekshirai/backups/                  pg_dump files (bin/backup.sh, 7 kept)
+#
+# Variables come from compose.vars (exported by bin/dc) and, for POSTGRES_PASSWORD,
+# from .env (compose reads ./.env for interpolation). Never run `docker compose config`
+# without -q on the server: it prints the resolved secrets.
+
+name: tekshirai
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Small, shared box: keep Postgres well inside its 256m limit.
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40"]
+    environment:
+      POSTGRES_DB: tekshirai
+      POSTGRES_USER: tekshirai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is missing in .env (run deploy.sh env)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No host port: only app (and pg_dump via `dc exec db`) reach it on the internal network.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -U tekshirai -d tekshirai"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    mem_limit: ${DB_MEM_LIMIT:-256m}
+    logging: *logging
+
+  app:
+    # One image per release: tekshirai-app:<ts>. Rollback = point APP_TAG at an older tag.
+    image: tekshirai-app:${APP_TAG:-none}
+    build:
+      context: ./releases/${APP_TAG:-none}
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PYTHONUTF8: "1"
+    # EXACTLY ONE uvicorn worker (see Dockerfile CMD): the Telegram bot polls inside the
+    # app lifespan, two workers = two pollers = "Conflict: terminated by other getUpdates".
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8010}:8000"   # admin rule: 127.0.0.1 only
+    networks:
+      default:
+        # Unique names for the admin's Caddy if it is attached to tekshirai_default
+        # (generic "app"/"web" may clash with other projects' services).
+        aliases: [tekshirai-app]
+    volumes:
+      - uploads:/app/uploads
+      # A real mount (not a symlink) at the same path inside dist: _safe_static_path()
+      # resolves it to /app/frontend/dist/lesson-models/..., still inside FRONTEND_DIR.
+      - ${MODELS_DIR:-./shared/lesson-models}:/app/frontend/dist/lesson-models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 90s
+    mem_limit: ${APP_MEM_LIMIT:-768m}
+    stop_grace_period: 20s
+    logging: *logging
+
+  web:
+    # Marketing website (tekshirai.uz, www) + ministry dashboard (dashboard.tekshirai.uz).
+    # Site is chosen by Host (or X-Forwarded-Host), see nginx/default.conf.
+    image: nginx:${NGINX_TAG:-alpine}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8011}:8080"   # admin rule: 127.0.0.1 only
+    networks:
+      default:
+        aliases: [tekshirai-web]
+    volumes:
+      # Mount the directories, not single files: deploys swap subdirectories/files by
+      # rename, and a single-file bind mount would keep pointing at the old inode.
+      - ./nginx:/etc/nginx/conf.d:ro
+      - ./web:/srv/web:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 64m
+    logging: *logging
+
+  # ---- Fallback monitoring (profile "monitor"): only used when our login may not use
+  # crontab. Enabled by MONITOR_MODE=sidecar in compose.vars (bin/dc sets COMPOSE_PROFILES).
+  monitor:
+    profiles: ["monitor"]
+    image: tekshirai-app:${APP_TAG:-none}
+    restart: unless-stopped
+    # Our login's uid/gid (written to compose.vars by deploy.sh init) so files in
+    # ./monitor stay ours.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    env_file: .env
+    environment:
+      PYTHONUTF8: "1"
+      MON_APP_URL: http://app:8000
+      MON_WEB_URL: http://web:8080
+      MON_ROOT_DOMAIN: tekshirai.uz
+      MON_DASHBOARD_DOMAIN: dashboard.tekshirai.uz
+      MON_STATE_DIR: /state
+      MON_BACKUP_DIR: /backups
+    command: ["python", "/monitor/monitor_sidecar.py"]
+    volumes:
+      - ./bin/monitor_sidecar.py:/monitor/monitor_sidecar.py:ro
+      - ./monitor:/state
+      - ./backups:/backups:ro
+    mem_limit: 128m
+    logging: *logging
+
+  backup:
+    profiles: ["monitor"]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      PGHOST: db
+      PGUSER: tekshirai
+      PGDATABASE: tekshirai
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is missing in .env}
+      KEEP: ${KEEP_BACKUPS:-7}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cd /backups || exit 1
+        while :; do
+          ts=$$(date +%Y%m%d-%H%M%S)
+          if pg_dump -Fc -f ".tekshirai-$$ts.dump.part" && [ -s ".tekshirai-$$ts.dump.part" ]; then
+            mv ".tekshirai-$$ts.dump.part" "tekshirai-$$ts.dump"
+            ls -1t tekshirai-*.dump | tail -n +$$((KEEP + 1)) | xargs -r rm -f
+            echo "backup ok: tekshirai-$$ts.dump"
+          else
+            rm -f ".tekshirai-$$ts.dump.part"; echo "backup FAILED"
+          fi
+          sleep 86400
+        done
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backups:/backups
+    mem_limit: 128m
+    logging: *logging
+
+volumes:
+  pgdata:    # -> tekshirai_pgdata
+  uploads:   # -> tekshirai_uploads

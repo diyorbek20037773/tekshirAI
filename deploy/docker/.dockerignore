@@ -1,0 +1,9 @@
+# Shipped into every release dir (= build context) by deploy.sh app.
+**/__pycache__
+**/*.pyc
+.env
+.env.*
+uploads
+frontend/dist/lesson-models
+*.tgz
+*.dump

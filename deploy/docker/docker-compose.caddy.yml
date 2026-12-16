@@ -1,0 +1,22 @@
+# Optional overlay: join the admin's Caddy Docker network.
+# Used by bin/dc only when CADDY_NETWORK is set in compose.vars (e.g. CADDY_NETWORK=caddy).
+# Caddy then proxies to tekshirai-app:8000 and tekshirai-web:8080 by these aliases,
+# and the host ports can stay on 127.0.0.1 (or be ignored).
+services:
+  app:
+    networks:
+      default:
+        aliases: [tekshirai-app]
+      caddy:
+        aliases: [tekshirai-app]
+  web:
+    networks:
+      default:
+        aliases: [tekshirai-web]
+      caddy:
+        aliases: [tekshirai-web]
+
+networks:
+  caddy:
+    external: true
+    name: ${CADDY_NETWORK:?CADDY_NETWORK is empty}

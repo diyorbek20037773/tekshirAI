@@ -1,5 +1,8 @@
 # TekshirAI — airnet.uz VPS ga ko'chirish (deploy kit)
 
+> **Toza server uchun; airnet umumiy serverida ishlatilmaydi.**
+> `46.8.194.107` endi boshqa loyihalar bilan umumiy server: unda nginx, ufw, systemd, apt, swap va certbot'ga tegish taqiqlangan, 80/443 portlari adminning Caddy'siga tegishli. U yerga deploy qilish uchun **`deploy/docker/`** ishlatiladi (qarang: [`../docker/README.md`](../docker/README.md)). Bu papka faqat o'zimizga tegishli, toza Ubuntu server uchun saqlab qo'yilgan.
+
 Railway'dagi servislar o'chib ketgan. Bu papka TekshirAI'ni o'zimizning **Ubuntu 22.04 / 24.04** VPS'ga (airnet.uz) ko'chirish uchun kerakli hamma narsani o'z ichiga oladi.
 
 Barcha buyruqlar **Windows'dagi Git Bash**'da, repo ildizidan (`/d/myprojects/termizmilliyhackathon`) ishga tushiriladi. Kompyuterda rsync shart emas: faqat `ssh`, `scp` va `tar` ishlatiladi.
