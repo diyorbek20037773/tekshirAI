@@ -1,0 +1,36 @@
+# TekshirAI — FastAPI API + main SPA + /admin + Telegram bot (polling) in ONE process.
+# Installed by server-setup.sh to /etc/systemd/system/tekshirai.service.
+#
+# --workers 1 is mandatory: the Telegram bot polls getUpdates inside the FastAPI
+# lifespan. Two workers = two pollers = "Conflict: terminated by other getUpdates".
+# Scale with a bigger VPS, never with more workers.
+
+[Unit]
+Description=TekshirAI (FastAPI + Telegram bot polling)
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=tekshirai
+Group=tekshirai
+# "current" is a symlink to releases/<timestamp>; systemd resolves it on every (re)start.
+WorkingDirectory=/opt/tekshirai/current
+EnvironmentFile=/opt/tekshirai/shared/.env
+Environment=PYTHONUTF8=1
+Environment=PYTHONIOENCODING=utf-8
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/tekshirai/current/.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+LimitNOFILE=65536
+
+# Light hardening (the app only writes to the DB and /opt/tekshirai/shared/uploads)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -138,7 +138,7 @@ export default function RoleSelect() {
 
           {/* Vazirlik paneli */}
           <button
-            onClick={() => window.open('https://vazirlik-dashboard-production.up.railway.app/', '_blank')}
+            onClick={() => window.open('https://dashboard.tekshirai.uz/', '_blank')}
             className="w-full bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-4 flex items-center gap-4 hover:bg-white/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
           >
             <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">

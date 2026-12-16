@@ -58,3 +58,6 @@ frontend/public/lesson-models/
 
 # MediaPipe WASM — node_modules dan build vaqtida ko'chiriladi (scripts/copy-mediapipe.mjs)
 frontend/public/mediapipe/wasm/
+
+# Server credentials screenshot (never commit)
+server_data.jpg

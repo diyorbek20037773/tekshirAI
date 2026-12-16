@@ -1,0 +1,13 @@
+# Runs tekshirai-monitor.service every 5 minutes (first run 2 minutes after boot).
+
+[Unit]
+Description=Run the TekshirAI health monitor every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

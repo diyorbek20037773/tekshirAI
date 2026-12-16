@@ -1,0 +1,250 @@
+{
+  "nav": {
+    "features": "Features",
+    "how": "How it works",
+    "demo": "Demo",
+    "ways": "Get started",
+    "team": "Team",
+    "cta": "Get started",
+    "achievements": "Achievements",
+    "dashboard": "Dashboard"
+  },
+  "hero": {
+    "badge": "AI-powered education",
+    "title": "Grade homework",
+    "titleAccent": "in seconds",
+    "subtitle": "TekshirAI photographs a student's notebook, AI grades every problem step by step and explains the mistake. Teachers, parents and directors see results in real time.",
+    "ctaTelegram": "Via Telegram",
+    "ctaPwa": "Open in browser",
+    "scrollHint": "Scroll down",
+    "stat1": "subjects",
+    "stat2": "grades",
+    "stat3": "districts"
+  },
+  "problem": {
+    "badge": "The problem",
+    "title": "Grading homework by hand is outdated",
+    "subtitle": "One teacher checks hundreds of notebooks. There's never enough time, mistakes slip through, and students get feedback too late.",
+    "items": [
+      {
+        "title": "Slow and exhausting",
+        "desc": "Checking every notebook by hand takes hours."
+      },
+      {
+        "title": "Parents are in the dark",
+        "desc": "Where a child struggles stays invisible to parents."
+      },
+      {
+        "title": "Late feedback",
+        "desc": "Students learn of mistakes days later and have already forgotten."
+      },
+      {
+        "title": "No single view",
+        "desc": "Directors can't see the overall picture across the school."
+      }
+    ]
+  },
+  "how": {
+    "badge": "How it works",
+    "title": "Ready in three steps",
+    "subtitle": "No complex setup. Take a photo — the AI does the rest.",
+    "steps": [
+      {
+        "n": "01",
+        "title": "Take a photo",
+        "desc": "The student photographs their completed homework on a phone."
+      },
+      {
+        "n": "02",
+        "title": "AI checks it",
+        "desc": "Google Gemini reads every problem and grades the solution step by step."
+      },
+      {
+        "n": "03",
+        "title": "Result & explanation",
+        "desc": "Score, where the mistake is, the correct solution and a real-life example — instantly."
+      }
+    ]
+  },
+  "features": {
+    "badge": "Features",
+    "title": "One platform — everything",
+    "subtitle": "From student to director — real value for everyone.",
+    "items": [
+      {
+        "title": "AI homework checking",
+        "desc": "Problem-by-problem grading across 14 subjects, step explanations and real-life examples."
+      },
+      {
+        "title": "Gamification",
+        "desc": "XP, 7 levels, daily streaks and badges — turns learning into a game."
+      },
+      {
+        "title": "3D interactive lessons",
+        "desc": "3D models controlled by hand gestures (MediaPipe) — anatomy, atoms, the cosmos."
+      },
+      {
+        "title": "Role dashboards",
+        "desc": "Dedicated dashboards and analytics for student, teacher, parent and director."
+      },
+      {
+        "title": "Biometric login",
+        "desc": "Secure, fast sign-in with Face ID / fingerprint (WebAuthn)."
+      },
+      {
+        "title": "GPS auto-detect",
+        "desc": "14 regions, 203 districts — location detected automatically via GPS."
+      }
+    ]
+  },
+  "audiences": {
+    "badge": "Who it's for",
+    "title": "Real value for every side",
+    "subtitle": "Teacher, student and parent — value for all three.",
+    "teacher": {
+      "role": "For teachers",
+      "points": [
+        "Saves time — instead of grading hundreds of notebooks by hand, AI does it in seconds",
+        "Precise analytics per student: who is struggling and where",
+        "Class-wide overview and weak topics in one place"
+      ]
+    },
+    "student": {
+      "role": "For students",
+      "points": [
+        "An individual approach — exactly where the mistake is, explained step by step",
+        "Instant feedback: results right away, no waiting",
+        "Gamification — learning through play: XP, levels and streaks"
+      ]
+    },
+    "parent": {
+      "role": "For parents",
+      "points": [
+        "Track your child's real knowledge and activity in real time",
+        "See which subjects your child masters best",
+        "Get career (job prediction) recommendations based on their strong subjects"
+      ]
+    }
+  },
+  "demo": {
+    "badge": "Demo",
+    "title": "See the project in action",
+    "subtitle": "A short video of how TekshirAI works."
+  },
+  "geo": {
+    "badge": "For the Ministry",
+    "title": "Geovisual education dashboard",
+    "subtitle": "For the Ministry of Preschool and School Education: performance by region, district and school, weak topics and problem areas — on one interactive map.",
+    "points": {
+      "map": "Region & district map",
+      "rating": "Regional ranking",
+      "schools": "School-level view",
+      "problems": "Weak topics & problems"
+    },
+    "activate": "Click to interact with the map",
+    "demoBadge": "Sample data",
+    "demoNote": "The dashboard currently runs on sample (synthetic) data. Real results will appear once the pilot starts.",
+    "open": "Open full screen"
+  },
+  "ways": {
+    "badge": "Get started",
+    "title": "Use it two ways",
+    "subtitle": "Telegram bot or browser — pick what suits you. Same account either way.",
+    "telegram": {
+      "title": "Telegram mini app",
+      "desc": "A full app inside the bot, without leaving Telegram.",
+      "steps": [
+        "Open the bot and tap /start",
+        "Share your phone number",
+        "Tap the \"Open app\" button"
+      ],
+      "cta": "Open the bot"
+    },
+    "pwa": {
+      "title": "Browser / PWA",
+      "desc": "On any device — phone, tablet, computer. Install to your home screen.",
+      "steps": [
+        "Open the site in your browser",
+        "Sign up with a username and password",
+        "\"Install\" — add to your home screen"
+      ],
+      "cta": "Open the app"
+    }
+  },
+  "stats": {
+    "badge": "By the numbers",
+    "title": "Nationwide across Uzbekistan",
+    "items": [
+      {
+        "value": 14,
+        "suffix": "",
+        "label": "regions covered"
+      },
+      {
+        "value": 203,
+        "suffix": "",
+        "label": "districts & cities"
+      },
+      {
+        "value": 14,
+        "suffix": "",
+        "label": "school subjects"
+      },
+      {
+        "value": 11,
+        "suffix": "",
+        "label": "grades (1–11)"
+      }
+    ]
+  },
+  "tech": {
+    "badge": "How it's built",
+    "title": "Modern technology",
+    "subtitle": "A reliable, fast and scalable architecture."
+  },
+  "achievements": {
+    "badge": "Achievements",
+    "title": "Our team’s achievements",
+    "subtitle": "Winners recognized at national and international level.",
+    "winner": "Winner",
+    "watchDemo": "Watch the demo video",
+    "items": {
+      "grandFinal": {
+        "title": "National AI Hackathon Uzbekistan — Grand Final",
+        "rank": "Grand Final participant, Tashkent",
+        "desc": "After taking 1st place at the regional stage, our team earned a spot in the National AI Hackathon Uzbekistan Grand Final in Tashkent, where we will present TekshirAI at the national level."
+      },
+      "aiHackathon": {
+        "title": "National AI Hackathon Uzbekistan — regional stage",
+        "rank": "1st place — Winner",
+        "desc": "Our team took 1st place with TekshirAI at the regional stage of the National AI Hackathon Uzbekistan in Termez. Over 500 talented young people competed with their teams to build innovative AI solutions."
+      },
+      "cybershield": {
+        "title": "Cybershield — \"Engineers of the Future\"",
+        "rank": "1st place — International winner",
+        "desc": "At the international festival with SCO member states, team \"Do'ppiX\" defended Uzbekistan's honor and took an honorable 1st place."
+      }
+    },
+    "finalist": "Grand finalist"
+  },
+  "team": {
+    "badge": "Team",
+    "title": "The team behind the project",
+    "subtitle": "Regional-stage winners of the National AI Hackathon Uzbekistan — heading to the Grand Final in Tashkent.",
+    "roles": {
+      "ceo": "Chief Executive Officer (CEO)",
+      "business": "Business Lead",
+      "ai": "AI Engineer",
+      "fullstack": "Full-stack Developer",
+      "cyber": "Cybersecurity Engineer"
+    },
+    "experience": "{{count}}+ years of experience"
+  },
+  "footer": {
+    "tagline": "Quality feedback for every student, powered by AI.",
+    "madeIn": "Made with love in Uzbekistan",
+    "product": "Product",
+    "links": "Links",
+    "rights": "All rights reserved."
+  }
+}

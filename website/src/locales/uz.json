@@ -1,0 +1,250 @@
+{
+  "nav": {
+    "features": "Imkoniyatlar",
+    "how": "Qanday ishlaydi",
+    "demo": "Demo",
+    "ways": "Foydalanish",
+    "team": "Jamoa",
+    "cta": "Boshlash",
+    "achievements": "Yutuqlar",
+    "dashboard": "Dashboard"
+  },
+  "hero": {
+    "badge": "Sun'iy intellekt bilan ta'lim",
+    "title": "Uy vazifani",
+    "titleAccent": "soniyalarda tekshiring",
+    "subtitle": "TekshirAI — o'quvchi daftarini suratga oladi, sun'iy intellekt har bir masalani qadam-baqadam baholaydi, xatoni tushuntiradi. O'qituvchi, ota-ona va direktor natijani jonli ko'radi.",
+    "ctaTelegram": "Telegram orqali",
+    "ctaPwa": "Brauzerda ochish",
+    "scrollHint": "Pastga suring",
+    "stat1": "fan",
+    "stat2": "sinf",
+    "stat3": "tuman"
+  },
+  "problem": {
+    "badge": "Muammo",
+    "title": "Uy vazifasini qo'lda tekshirish — eskirgan usul",
+    "subtitle": "Bir o'qituvchi yuzlab daftarni tekshiradi. Vaqt yetmaydi, xatolar o'tib ketadi, o'quvchi kech fikr-mulohaza oladi.",
+    "items": [
+      {
+        "title": "Sekin va charchatuvchi",
+        "desc": "Har bir daftarni qo'lda tekshirish soatlab vaqt oladi."
+      },
+      {
+        "title": "Ota-ona bilmaydi",
+        "desc": "Farzandi qayerda qiynalyapti — ota-onaga ko'rinmaydi."
+      },
+      {
+        "title": "Kech fikr-mulohaza",
+        "desc": "O'quvchi xatosini kunlar keyin biladi, esidan chiqadi."
+      },
+      {
+        "title": "Yagona manzara yo'q",
+        "desc": "Direktor maktab bo'yicha umumiy holatni ko'ra olmaydi."
+      }
+    ]
+  },
+  "how": {
+    "badge": "Qanday ishlaydi",
+    "title": "Uch qadamda tayyor",
+    "subtitle": "Murakkab sozlash yo'q. Suratga oling — qolganini AI bajaradi.",
+    "steps": [
+      {
+        "n": "01",
+        "title": "Suratga oling",
+        "desc": "O'quvchi bajargan uy vazifasini telefonda suratga oladi."
+      },
+      {
+        "n": "02",
+        "title": "AI tekshiradi",
+        "desc": "Google Gemini har bir masalani o'qiydi, yechimni qadam-baqadam baholaydi."
+      },
+      {
+        "n": "03",
+        "title": "Natija va tushuntirish",
+        "desc": "Ball, xato qayerda ekani, to'g'ri yechim va real-hayot misoli — bir zumda."
+      }
+    ]
+  },
+  "features": {
+    "badge": "Imkoniyatlar",
+    "title": "Bitta platforma — hamma narsa",
+    "subtitle": "O'quvchidan direktorgacha — har kim uchun alohida qiymat.",
+    "items": [
+      {
+        "title": "AI uy vazifa tekshiruvi",
+        "desc": "14 ta fan bo'yicha masala-masala baholash, qadam tushuntirish va real-hayot misollari."
+      },
+      {
+        "title": "Geymifikatsiya",
+        "desc": "XP, 7 daraja, kunlik streak va nishonlar — o'quvchini o'ynab o'rganishga undaydi."
+      },
+      {
+        "title": "3D interaktiv darslar",
+        "desc": "Qo'l harakati (MediaPipe) bilan boshqariladigan 3D modellar — anatomiya, atom, koinot."
+      },
+      {
+        "title": "Rol dashboardlari",
+        "desc": "O'quvchi, o'qituvchi, ota-ona va direktor uchun alohida panellar va tahlil."
+      },
+      {
+        "title": "Biometrik kirish",
+        "desc": "Face ID / barmoq izi (WebAuthn) bilan xavfsiz va tez kirish."
+      },
+      {
+        "title": "GPS avtomatik aniqlash",
+        "desc": "14 viloyat, 203 tuman — joylashuv GPS orqali avtomatik topiladi."
+      }
+    ]
+  },
+  "audiences": {
+    "badge": "Kim uchun",
+    "title": "Har bir tomon uchun aniq foyda",
+    "subtitle": "O'qituvchi, o'quvchi va ota-ona — uchtala uchun ham alohida qiymat.",
+    "teacher": {
+      "role": "O'qituvchi uchun",
+      "points": [
+        "Vaqt tejaladi — yuzlab daftarni qo'lda tekshirish o'rniga AI soniyalarda baholaydi",
+        "Har bir o'quvchi bo'yicha aniq tahlil: kim qayerda qiynalyapti",
+        "Sinf bo'yicha umumiy manzara va zaif mavzular bir joyda"
+      ]
+    },
+    "student": {
+      "role": "O'quvchi uchun",
+      "points": [
+        "Individual yondashuv — xato aynan qayerda ekani qadam-baqadam tushuntiriladi",
+        "Darhol fikr-mulohaza: kutmasdan, o'sha zahoti natijani biladi",
+        "Geymifikatsiya — XP, daraja va streak bilan o'ynab o'rganadi"
+      ]
+    },
+    "parent": {
+      "role": "Ota-ona uchun",
+      "points": [
+        "Farzandining real, haqiqiy bilimi va harakatini jonli kuzatadi",
+        "Qaysi fanni yaxshi o'zlashtirayotganini ko'radi",
+        "Kuchli fanlariga qarab kasb-hunar (job prediction) bo'yicha tavsiya oladi"
+      ]
+    }
+  },
+  "demo": {
+    "badge": "Demo",
+    "title": "Loyihani harakatda ko'ring",
+    "subtitle": "Qisqa videoda TekshirAI qanday ishlashini tomosha qiling."
+  },
+  "geo": {
+    "badge": "Vazirlik uchun",
+    "title": "Geovizual ta'lim dashboardi",
+    "subtitle": "Maktabgacha va maktab ta'limi vazirligi uchun: viloyat, tuman va maktablar kesimida o'zlashtirish, zaif mavzular va muammolar — bitta interaktiv xaritada.",
+    "points": {
+      "map": "Viloyat va tuman xaritasi",
+      "rating": "Hududlar reytingi",
+      "schools": "Maktablar kesimi",
+      "problems": "Zaif mavzular va muammolar"
+    },
+    "activate": "Xarita bilan ishlash uchun bosing",
+    "demoBadge": "Namunaviy ma'lumotlar",
+    "demoNote": "Dashboard hozir namunaviy (sintetik) ma'lumotlar bilan ishlaydi. Pilot boshlangach, real natijalar ko'rsatiladi.",
+    "open": "To'liq ekranda ochish"
+  },
+  "ways": {
+    "badge": "Foydalanish",
+    "title": "Ikki yo'l bilan ishlating",
+    "subtitle": "Telegram bot yoki brauzer — o'zingizga qulayini tanlang. Ikkovi ham bir xil hisob.",
+    "telegram": {
+      "title": "Telegram mini app",
+      "desc": "Telegramdan chiqmasdan, bot ichida to'liq ilova.",
+      "steps": [
+        "Botni oching va /start bosing",
+        "Telefon raqamni ulashing",
+        "\"Ilovani ochish\" tugmasini bosing"
+      ],
+      "cta": "Botni ochish"
+    },
+    "pwa": {
+      "title": "Brauzer / PWA",
+      "desc": "Istalgan qurilmada — telefon, planshet, kompyuter. Bosh ekranga o'rnating.",
+      "steps": [
+        "Saytni brauzerda oching",
+        "Username va parol bilan ro'yxatdan o'ting",
+        "\"O'rnatish\" — bosh ekranga qo'shing"
+      ],
+      "cta": "Ilovani ochish"
+    }
+  },
+  "stats": {
+    "badge": "Raqamlarda",
+    "title": "O'zbekiston miqyosida",
+    "items": [
+      {
+        "value": 14,
+        "suffix": "",
+        "label": "viloyat qamrovi"
+      },
+      {
+        "value": 203,
+        "suffix": "",
+        "label": "tuman va shahar"
+      },
+      {
+        "value": 14,
+        "suffix": "",
+        "label": "o'quv fani"
+      },
+      {
+        "value": 11,
+        "suffix": "",
+        "label": "sinf (1–11)"
+      }
+    ]
+  },
+  "tech": {
+    "badge": "Qanday qurilgan",
+    "title": "Zamonaviy texnologiyalar",
+    "subtitle": "Ishonchli, tez va kengaytiriladigan arxitektura."
+  },
+  "achievements": {
+    "badge": "Yutuqlar",
+    "title": "Jamoamiz yutuqlari",
+    "subtitle": "Milliy va xalqaro miqyosda tan olingan g'oliblar.",
+    "winner": "G'olib",
+    "watchDemo": "Demo videoni ko'rish",
+    "items": {
+      "grandFinal": {
+        "title": "National AI Hackathon Uzbekistan — Grand-final",
+        "rank": "Toshkentdagi Grand-final ishtirokchisi",
+        "desc": "Hududiy bosqichda 1-o'rinni qo'lga kiritib, jamoamiz Toshkentda o'tadigan National AI Hackathon Uzbekistan Grand-finaliga yo'llanma oldi. TekshirAI bilan respublika bosqichida bellashamiz."
+      },
+      "aiHackathon": {
+        "title": "National AI Hackathon Uzbekistan — hududiy bosqich",
+        "rank": "1-o'rin — G'olib",
+        "desc": "Jamoamiz Termizda o'tkazilgan National AI Hackathon Uzbekistan hududiy bosqichida TekshirAI loyihasi bilan 1-o'rinni egalladi. 500 dan ortiq iqtidorli yosh o'z jamoalari bilan innovatsion AI-yechimlar bo'yicha bellashdi."
+      },
+      "cybershield": {
+        "title": "Cybershield — \"Kelajak muhandislari\"",
+        "rank": "1-o'rin — Xalqaro g'olib",
+        "desc": "Shanxay hamkorlik tashkilotiga a'zo davlatlar ishtirokidagi xalqaro festivalda \"Do'ppiX\" jamoasi O'zbekiston sharafini himoya qilib, faxrli 1-o'rinni qo'lga kiritdi."
+      }
+    },
+    "finalist": "Grand-finalist"
+  },
+  "team": {
+    "badge": "Jamoa",
+    "title": "Loyiha ortidagi jamoa",
+    "subtitle": "National AI Hackathon Uzbekistan hududiy bosqichi g'oliblari — Toshkentdagi Grand-finalga yo'l oldik.",
+    "roles": {
+      "ceo": "Bosh direktor (CEO)",
+      "business": "Biznes yetakchisi",
+      "ai": "AI muhandisi",
+      "fullstack": "Full-stack dasturchi",
+      "cyber": "Kiberxavfsizlik muhandisi"
+    },
+    "experience": "{{count}}+ yil tajriba"
+  },
+  "footer": {
+    "tagline": "AI bilan har bir o'quvchiga sifatli fikr-mulohaza.",
+    "madeIn": "O'zbekistonda mehr bilan yaratilgan",
+    "product": "Mahsulot",
+    "links": "Havolalar",
+    "rights": "Barcha huquqlar himoyalangan."
+  }
+}

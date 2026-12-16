@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def _webapp_url():
-    return os.getenv("WEBAPP_URL", "https://web-production-f1b9.up.railway.app")
+    return os.getenv("WEBAPP_URL", "https://app.tekshirai.uz")
 
 
 def _mini_app_keyboard():

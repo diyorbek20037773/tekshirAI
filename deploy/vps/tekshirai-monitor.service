@@ -1,0 +1,15 @@
+# TekshirAI health monitor (one run). Started every 5 minutes by tekshirai-monitor.timer.
+# Installed by monitor-install.sh. Output: journalctl -u tekshirai-monitor
+# Last results: /var/lib/tekshirai-monitor/last.txt
+
+[Unit]
+Description=TekshirAI health monitor (app, bot, nginx, disk, RAM, cert, backups)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# root: reads the app .env (bot token for alerts) and may run `systemctl restart tekshirai`
+ExecStart=/usr/local/sbin/tekshirai-monitor
+TimeoutStartSec=180
+Nice=5

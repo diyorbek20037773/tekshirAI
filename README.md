@@ -6,6 +6,36 @@
 
 ---
 
+> 🏆 **National AI Hackathon Uzbekistan** — hududiy bosqich g'olibi (1-o'rin), Toshkentdagi Grand-final ishtirokchisi.
+
+### Havolalar
+
+| | |
+|---|---|
+| Sayt | https://www.tekshirai.uz |
+| Ilova (PWA, demo-kirish bor) | https://app.tekshirai.uz |
+| Telegram bot | https://t.me/TekshirAI_uz_bot |
+| Vazirlik geo-dashboardi (namunaviy ma'lumotlar) | https://dashboard.tekshirai.uz |
+| Demo video | https://youtu.be/W4SuE3XCEwM |
+
+### Repo tarkibi
+
+| Papka | Nima |
+|---|---|
+| `backend/` | FastAPI API + Telegram bot (bitta jarayon), Gemini bilan tekshirish |
+| `frontend/` | O'quvchi / o'qituvchi / ota-ona / direktor ilovasi (React PWA), 3D virtual laboratoriya (`src/lab/`), 3D darslar |
+| `admin_panel/` | Admin panel (React + TypeScript) |
+| `website/` | Marketing sayti — tekshirai.uz (React + Vite, uz/ru/en) |
+| `vazirlik-dashboard/` | Vazirlik uchun geovizual monitoring dashboardi (React + TypeScript + Leaflet) |
+| `deploy/vps/` | Ubuntu VPS'ga o'rnatish: nginx, systemd, SSL, monitoring, rollback |
+| `.github/workflows/` | CI (build/lint) va CD (VPS'ga avtomatik deploy) |
+
+### Jamoa
+
+Shaxobiddin Najmiddinov (CEO) · Ibragimov Azizbek (Biznes yetakchisi) · Ibragimov Diyorbek (AI muhandis) · Ubaydullayev G'iyosiddin (Full-stack dasturchi) · Musayev Eldor (Kiberxavfsizlik muhandisi)
+
+---
+
 ## Mundarija
 
 - [Loyiha haqida](#loyiha-haqida)
