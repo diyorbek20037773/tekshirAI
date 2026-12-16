@@ -34,9 +34,12 @@ concurrency:
 
 jobs:
   deploy:
+    # Auto-deploy stays off until the repo variable DEPLOY_ENABLED=true is set
+    # (Settings -> Secrets and variables -> Actions -> Variables), after the VPS_* secrets exist.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      (vars.DEPLOY_ENABLED == 'true' &&
+       github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

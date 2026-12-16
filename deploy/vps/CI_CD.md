@@ -96,3 +96,9 @@ Maxfiy kalitni chatga, issue'ga yoki boshqa joyga yozmang. U faqat GitHub secret
   3. `bash deploy/vps/deploy.sh ci-key` ni ishga tushiring.
   4. Uchala repoda `VPS_SSH_KEY` ni yangilang.
 - Bot tokeni, Gemini kalitlari va DB paroli GitHub'ga **umuman** qo'yilmaydi. Ular faqat serverdagi `/opt/tekshirai/shared/.env` da turadi.
+
+## Avtomatik deployni yoqish
+
+Avtomatik deploy secret'lar qo'shilmaguncha **o'chiq** turadi, shuning uchun GitHub'da qizil xato chiqmaydi. Secret'larni qo'shgandan keyin uni shunday yoqasiz: repo → **Settings → Secrets and variables → Actions → Variables** → yangi o'zgaruvchi `DEPLOY_ENABLED` = `true`.
+
+Qo'lda deploy qilish ("Run workflow" tugmasi) har doim ishlaydi.
