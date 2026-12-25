@@ -2,7 +2,7 @@
 
 import logging
 from typing import Dict, List, Optional
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from sqlalchemy import select, func, desc, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
@@ -12,6 +12,12 @@ from backend.models.submission import Submission
 from backend.models.classroom import Classroom, ClassroomStudent
 
 logger = logging.getLogger(__name__)
+
+
+def today_range() -> tuple[datetime, datetime]:
+    """[today 00:00, tomorrow 00:00) — same rows as date(created_at) == today, but index-friendly."""
+    start = datetime.combine(date.today(), time.min)
+    return start, start + timedelta(days=1)
 
 
 def subject_eq(column, subject: str):
@@ -28,7 +34,7 @@ class AnalyticsService:
 
     async def get_dashboard_overview(self, session: AsyncSession, teacher_id: str) -> Dict:
         """O'qituvchi dashboard uchun umumiy statistika."""
-        today = date.today()
+        day_start, day_end = today_range()
 
         # O'qituvchining sinflari
         classrooms_result = await session.execute(
@@ -59,7 +65,8 @@ class AnalyticsService:
             .where(
                 and_(
                     Submission.classroom_id.in_(classroom_ids),
-                    func.date(Submission.created_at) == today,
+                    Submission.created_at >= day_start,
+                    Submission.created_at < day_end,
                     Submission.status == "completed"
                 )
             )
@@ -190,7 +197,8 @@ class AnalyticsService:
             return []
 
         result = await session.execute(
-            select(Submission.ai_result)
+            # Only the weak_topics array (ai_result->'weak_topics'), not the whole ~3 KB AI JSON
+            select(Submission.ai_result["weak_topics"])
             .where(
                 and_(
                     Submission.classroom_id.in_(classroom_ids),
@@ -202,10 +210,9 @@ class AnalyticsService:
         )
 
         topic_errors = {}
-        for (ai_result,) in result.all():
-            if ai_result:
-                for topic in ai_result.get("weak_topics", []):
-                    topic_errors[topic] = topic_errors.get(topic, 0) + 1
+        for (weak_topics,) in result.all():
+            for topic in weak_topics or []:
+                topic_errors[topic] = topic_errors.get(topic, 0) + 1
 
         return [
             {"topic": topic, "count": count}
@@ -249,7 +256,8 @@ class AnalyticsService:
                                       maktab: str = None, grade: int = None, subject: str = None) -> List[Dict]:
         """Mavzu xatolari (maktab/sinf/fan filtri bilan)."""
         query = (
-            select(Submission.ai_result)
+            # Only the weak_topics array (ai_result->'weak_topics'), not the whole ~3 KB AI JSON
+            select(Submission.ai_result["weak_topics"])
             .join(User, Submission.student_id == User.id)
             .where(Submission.status == "completed")
         )
@@ -262,10 +270,9 @@ class AnalyticsService:
 
         result = await session.execute(query.order_by(desc(Submission.created_at)).limit(100))
         topic_errors = {}
-        for (ai_result,) in result.all():
-            if ai_result:
-                for topic in ai_result.get("weak_topics", []):
-                    topic_errors[topic] = topic_errors.get(topic, 0) + 1
+        for (weak_topics,) in result.all():
+            for topic in weak_topics or []:
+                topic_errors[topic] = topic_errors.get(topic, 0) + 1
         return [
             {"topic": topic, "count": count}
             for topic, count in sorted(topic_errors.items(), key=lambda x: -x[1])[:10]
@@ -274,7 +281,7 @@ class AnalyticsService:
     async def get_global_stats(self, session: AsyncSession,
                                maktab: str = None, grade: int = None, subject: str = None) -> Dict:
         """Statistika (maktab/sinf/fan filtri bilan)."""
-        today = date.today()
+        day_start, day_end = today_range()
 
         # Jami o'quvchilar — agar subject berilgan bo'lsa, faqat shu fandan submission qilganlar
         if subject:
@@ -297,7 +304,8 @@ class AnalyticsService:
         total_students = await session.execute(student_q)
 
         sub_q = select(func.count()).select_from(Submission).join(User, Submission.student_id == User.id).where(
-            and_(func.date(Submission.created_at) == today, Submission.status == "completed")
+            and_(Submission.created_at >= day_start, Submission.created_at < day_end,
+                 Submission.status == "completed")
         )
         if maktab:
             sub_q = sub_q.where(User.maktab == maktab)

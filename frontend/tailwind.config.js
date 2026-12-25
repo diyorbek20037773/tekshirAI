@@ -44,6 +44,10 @@ export default {
           500: '#8b5cf6', // Premium/yutuqlar
         },
       },
+      boxShadow: {
+        // Glass surfaces (minimal glass UI)
+        glass: '0 10px 30px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06)',
+      },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
       },

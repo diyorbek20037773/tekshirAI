@@ -153,12 +153,12 @@ CAREER_PREDICTION_MESSAGE = """🧭 <b>Kasb yo'nalishi tahlili:</b>
 
 <i>Bu AI tavsiyasi — yakuniy baho emas.</i>"""
 
-CAREER_NOT_READY_MESSAGE = """🧭 Kasb yo'nalishini aniqlash uchun ko'proq tekshiruvlar kerak.
+CAREER_NOT_READY_MESSAGE = """🧭 Kasb yo'nalishini aniqlash uchun ko'proq natija kerak.
 
-📊 Hozircha: {current} ta tekshiruv
-📌 Kerak: kamida 5 ta tekshiruv, 2 ta fandan
+📊 Hozircha: {current} ta natija (tekshiruv va viktorina)
+📌 Kerak: kamida 5 ta natija, 2 ta fandan
 
-Ko'proq vazifalar yuboring! 📸"""
+Ko'proq vazifa yuboring yoki ilovada «Xatodan xotiraga» viktorinasini o'ynang! 📸🎯"""
 
 ERROR_NOT_IMAGE = "📸 Iltimos, rasm yuboring. Boshqa turdagi fayllarni qabul qilmayman."
 ERROR_IMAGE_TOO_LARGE = "📸 Rasm juda katta (max 10MB). Kichikroq rasm yuboring."

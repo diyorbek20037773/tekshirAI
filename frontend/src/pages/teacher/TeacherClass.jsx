@@ -9,8 +9,8 @@ export default function TeacherClass() {
   const sorted = [...STUDENTS].sort((a, b) => b.avgScore - a.avgScore)
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-4 py-4">
+    <div className="min-h-screen app-bg">
+      <div className="glass-nav px-4 py-4">
         <div className="max-w-lg mx-auto flex items-center gap-3">
           <Link to="/teacher" className="p-2 hover:bg-gray-100 rounded-lg">
             <ArrowLeft className="w-5 h-5 text-gray-600" />
@@ -25,22 +25,22 @@ export default function TeacherClass() {
       <div className="max-w-lg mx-auto p-4 space-y-3">
         {/* Sinf statistikasi */}
         <div className="grid grid-cols-3 gap-2">
-          <div className="bg-white rounded-xl p-3 text-center border border-gray-100">
+          <div className="glass-card rounded-xl p-3 text-center">
             <p className="text-xs text-gray-500">O'quvchilar</p>
             <p className="text-xl font-bold text-primary-500">{classroom.studentCount}</p>
           </div>
-          <div className="bg-white rounded-xl p-3 text-center border border-gray-100">
+          <div className="glass-card rounded-xl p-3 text-center">
             <p className="text-xs text-gray-500">O'rtacha</p>
-            <p className="text-xl font-bold text-success-500">{classroom.avgScore}%</p>
+            <p className="text-xl font-bold text-success-600">{classroom.avgScore}%</p>
           </div>
-          <div className="bg-white rounded-xl p-3 text-center border border-gray-100">
+          <div className="glass-card rounded-xl p-3 text-center">
             <p className="text-xs text-gray-500">Bugun</p>
-            <p className="text-xl font-bold text-accent-500">{classroom.todaySubmissions}</p>
+            <p className="text-xl font-bold text-accent-600">{classroom.todaySubmissions}</p>
           </div>
         </div>
 
         {/* O'quvchilar reytingi */}
-        <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+        <div className="glass-card rounded-xl p-4">
           <h2 className="text-base font-semibold text-gray-800 mb-3">O'quvchilar reytingi</h2>
           <div className="space-y-2">
             {sorted.map((student, i) => {
@@ -63,7 +63,7 @@ export default function TeacherClass() {
                     </div>
                   </div>
                   <span className={`text-base font-bold ${
-                    student.avgScore >= 80 ? 'text-success-500' : student.avgScore >= 60 ? 'text-accent-500' : 'text-danger-500'
+                    student.avgScore >= 80 ? 'text-success-600' : student.avgScore >= 60 ? 'text-accent-600' : 'text-danger-500'
                   }`}>{student.avgScore}%</span>
                 </Link>
               )

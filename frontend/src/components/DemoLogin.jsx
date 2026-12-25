@@ -42,7 +42,7 @@ export default function DemoLogin({ tone = 'light' }) {
 
   const dark = tone === 'dark'
   return (
-    <div className={`rounded-2xl p-4 ${dark ? 'bg-white/10 border border-white/20' : 'bg-white border border-gray-200 shadow-sm'}`}>
+    <div className={`rounded-2xl p-4 ${dark ? 'bg-white/10 border border-white/20' : 'glass-card'}`}>
       <div className="flex items-center gap-2">
         <Zap className={`w-4 h-4 ${dark ? 'text-yellow-300' : 'text-amber-500'}`} />
         <h2 className={`text-sm font-bold ${dark ? 'text-white' : 'text-gray-800'}`}>Demo: tez kirish</h2>
@@ -51,7 +51,7 @@ export default function DemoLogin({ tone = 'light' }) {
       <div className="grid grid-cols-2 gap-2 mt-3">
         {ROLES.map(({ role, label, Icon, cls }) => (
           <button key={role} type="button" onClick={() => login(role)} disabled={!!busy}
-            className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60 ${dark ? 'bg-white text-gray-800 hover:bg-gray-50' : 'bg-gray-50 text-gray-800 hover:bg-gray-100 border border-gray-200'}`}>
+            className={`flex items-center gap-2 rounded-xl px-3 min-h-[48px] text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60 ${dark ? 'bg-white text-gray-800 hover:bg-gray-50' : 'bg-white/80 text-gray-800 hover:bg-white hover:border-primary-300 border border-gray-200'}`}>
             <span className={`w-7 h-7 rounded-lg ${cls} flex items-center justify-center shrink-0`}>
               {busy === role ? <Loader2 className="w-4 h-4 text-white animate-spin" /> : <Icon className="w-4 h-4 text-white" />}
             </span>

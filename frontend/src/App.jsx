@@ -27,6 +27,8 @@ import BrowserRegister from './pages/browser/BrowserRegister'
 // Virtual laboratoriya — og'ir 3D kod faqat kerak bo'lganda yuklanadi
 const LabHome = lazy(() => import('./pages/lab/LabHome'))
 const LabRun = lazy(() => import('./pages/lab/LabRun'))
+// Xatodan xotiraga — viktorina + mnemonika + qayta sinov
+const QuizPage = lazy(() => import('./pages/quiz/QuizPage'))
 
 const LAB_ROLES = ['student', 'teacher', 'parent_student']
 
@@ -41,6 +43,14 @@ function LabFallback() {
   return (
     <div className="min-h-screen grid place-items-center bg-slate-950 text-sky-300 text-sm font-semibold">
       Laboratoriya yuklanmoqda…
+    </div>
+  )
+}
+
+function QuizFallback() {
+  return (
+    <div className="min-h-screen grid place-items-center bg-[#0f1f45] text-sky-200 text-sm font-semibold">
+      Viktorina yuklanmoqda…
     </div>
   )
 }
@@ -211,16 +221,16 @@ function AutoLogin() {
     }
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary-500 via-primary-600 to-primary-800 flex items-center justify-center p-4">
+      <div className="min-h-screen app-bg flex items-center justify-center p-4">
         <div className="w-full max-w-md">
           <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold text-white">Qaysi rolda kirasiz?</h1>
-            <p className="text-primary-100 text-sm mt-1">Sizda bir nechta rol mavjud</p>
+            <h1 className="text-2xl font-bold text-gray-900">Qaysi rolda kirasiz?</h1>
+            <p className="text-gray-500 text-sm mt-1">Sizda bir nechta rol mavjud</p>
           </div>
           <div className="space-y-3">
             {roles.map((r, i) => (
               <button key={i} onClick={() => selectRole(r)}
-                className="w-full bg-white rounded-2xl p-4 flex items-center gap-4 shadow-lg hover:shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98]">
+                className="glass-card w-full rounded-2xl p-4 flex items-center gap-4 hover:bg-white transition-all active:scale-[0.98]">
                 <div className={`px-3 py-1 rounded-lg text-sm font-semibold ${roleColors[r.role] || 'bg-gray-100 text-gray-700'}`}>
                   {roleLabels[r.role] || r.role}
                 </div>
@@ -232,7 +242,7 @@ function AutoLogin() {
             ))}
           </div>
           <button onClick={() => { setRoles(null); setChecked(true) }}
-            className="w-full mt-4 text-white/70 text-sm hover:text-white">
+            className="w-full mt-4 min-h-[44px] text-primary-600 font-semibold text-sm hover:text-primary-800">
             Yangi rol qo'shish
           </button>
         </div>
@@ -241,8 +251,8 @@ function AutoLogin() {
   }
 
   if (!checked) return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary-200 border-t-primary-500"></div>
+    <div className="min-h-screen app-bg flex items-center justify-center">
+      <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary-100 border-t-primary-500"></div>
     </div>
   )
 
@@ -272,6 +282,7 @@ export default function App() {
       <Route path="/student/setup" element={<StudentSetup />} />
       <Route path="/student" element={<RoleGuard role="student"><StudentHome /></RoleGuard>} />
       <Route path="/student/profile" element={<RoleGuard role="student"><StudentProfile /></RoleGuard>} />
+      <Route path="/student/quiz" element={<RoleGuard role="student"><Suspense fallback={<QuizFallback />}><QuizPage /></Suspense></RoleGuard>} />
       <Route path="/teacher/lessons" element={<RoleGuard role="teacher"><LessonsIndex /></RoleGuard>} />
       <Route path="/teacher/lessons/:subject" element={<RoleGuard role="teacher"><TopicList /></RoleGuard>} />
       <Route path="/teacher/lessons/:subject/:topicId" element={<RoleGuard role="teacher"><LessonViewer /></RoleGuard>} />

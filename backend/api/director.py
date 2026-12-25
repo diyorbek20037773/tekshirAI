@@ -1,9 +1,10 @@
 """Direktor API — maktab bo'yicha statistika va tahlil."""
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from backend.database import get_db
 from backend.models.user import User, UserGameProfile
@@ -32,7 +33,9 @@ async def get_director_stats(telegram_id: int = Query(...), db: AsyncSession = D
     """Maktab bo'yicha to'liq statistika."""
     director = await _get_director(telegram_id, db)
     maktab = director.maktab
-    today = date.today()
+    # Half-open range for "today" (same rows as date(created_at) == today, but index-friendly)
+    day_start = datetime.combine(date.today(), time.min)
+    day_end = day_start + timedelta(days=1)
 
     # O'qituvchilar soni
     teachers = await db.execute(
@@ -75,7 +78,8 @@ async def get_director_stats(telegram_id: int = Query(...), db: AsyncSession = D
             select(func.count()).select_from(Submission).where(
                 Submission.student_id.in_(student_ids),
                 Submission.status == "completed",
-                func.date(Submission.created_at) == today,
+                Submission.created_at >= day_start,
+                Submission.created_at < day_end,
             )
         )
         today_subs = today_result.scalar() or 0
@@ -158,33 +162,34 @@ async def get_director_students(
     """Maktab o'quvchilari ro'yxati (sinf bo'yicha filtr)."""
     director = await _get_director(telegram_id, db)
 
-    query = select(User).where(User.role == "student", User.maktab == director.maktab)
+    # One LEFT JOIN + GROUP BY instead of one count/avg query per student (N+1)
+    query = (
+        select(
+            User.id, User.full_name, User.grade, User.subject, User.gender,
+            func.count(Submission.id).label("cnt"),
+            func.avg(Submission.score).label("avg"),
+        )
+        .outerjoin(Submission, and_(Submission.student_id == User.id, Submission.status == "completed"))
+        .where(User.role == "student", User.maktab == director.maktab)
+        .group_by(User.id)
+    )
     if grade:
         query = query.where(User.grade == grade)
 
     result = await db.execute(query.order_by(User.full_name))
-    students = result.scalars().all()
 
-    student_list = []
-    for s in students:
-        sub_result = await db.execute(
-            select(
-                func.count(Submission.id),
-                func.avg(Submission.score),
-            ).where(Submission.student_id == s.id, Submission.status == "completed")
-        )
-        stats = sub_result.one()
-        student_list.append({
+    return [
+        {
             "id": str(s.id),
             "full_name": s.full_name,
             "grade": s.grade,
             "subject": s.subject,
             "gender": s.gender,
-            "submission_count": stats[0] or 0,
-            "avg_score": round(stats[1] or 0, 1),
-        })
-
-    return student_list
+            "submission_count": s.cnt or 0,
+            "avg_score": round(s.avg or 0, 1),
+        }
+        for s in result.all()
+    ]
 
 
 @router.get("/submissions")
@@ -205,7 +210,9 @@ async def get_director_submissions(
         return []
 
     result = await db.execute(
-        select(Submission, User.full_name, User.grade).join(
+        select(Submission, User.full_name, User.grade)
+        .options(defer(Submission.image_url))  # response never includes the image
+        .join(
             User, Submission.student_id == User.id
         ).where(
             Submission.student_id.in_(student_ids),

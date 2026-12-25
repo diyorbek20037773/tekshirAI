@@ -19,7 +19,7 @@
     "scrollHint": "Scroll down",
     "stat1": "subjects",
     "stat2": "grades",
-    "stat3": "districts"
+    "stat3": "schools · Bandixon pilot"
   },
   "problem": {
     "badge": "The problem",
@@ -69,33 +69,106 @@
   "features": {
     "badge": "Features",
     "title": "One platform — everything",
-    "subtitle": "From student to director — real value for everyone.",
-    "items": [
-      {
-        "title": "AI homework checking",
-        "desc": "Problem-by-problem grading across 14 subjects, step explanations and real-life examples."
+    "subtitle": "From student to ministry — real value for everyone. Every feature, in four areas.",
+    "new": "New",
+    "groups": {
+      "ai": {
+        "title": "AI checking",
+        "desc": "From a notebook photo to a result — AI reviews every problem separately.",
+        "items": {
+          "check": {
+            "title": "AI homework checking",
+            "desc": "From a notebook photo, Google Gemini grades every problem separately: the score, where the mistake is and the correct solution. {{subjects}} subjects, grades 1–11; half points count too."
+          },
+          "chat": {
+            "title": "Ask the AI",
+            "desc": "Ask about a problem you got wrong — the AI explains the confusing part in plain words, step by step."
+          },
+          "bot": {
+            "title": "Telegram bot & Mini App",
+            "desc": "Send the bot a photo of your notebook — the result comes right back in the chat. The Mini App inside the bot is the full app."
+          }
+        }
       },
-      {
-        "title": "Gamification",
-        "desc": "XP, 7 levels, daily streaks and badges — turns learning into a game."
+      "learn": {
+        "title": "Interactive learning",
+        "desc": "Learn by seeing, touching and playing — 3D lessons, a virtual lab and games.",
+        "items": {
+          "quiz": {
+            "title": "“From mistakes to memory” quiz",
+            "desc": "A timed, game-style quiz in biology, history, geography, chemistry and English. Each question you miss is taught with a mnemonic (an acronym, a funny phrase, a short story or a vivid image), then you are re-tested. A career agent spots the child’s strengths and alerts parents on Telegram."
+          },
+          "lessons3d": {
+            "title": "3D interactive lessons",
+            "desc": "Eye, brain, heart, atom, the Solar System and more — {{models}} 3D models in total. The camera recognises hand gestures (MediaPipe): rotate the model and explore its labelled parts."
+          },
+          "lab": {
+            "title": "Virtual lab",
+            "desc": "{{experiments}} chemistry and physics experiments plus a free lab. The camera tracks your hands; a mouse or finger works too. Download once — then it works offline."
+          },
+          "voice": {
+            "title": "Voice teacher",
+            "desc": "In the lab, every step is explained aloud in Uzbek, with an instant warning on a mistake. The voice is pre-recorded, so it works offline too."
+          },
+          "gamification": {
+            "title": "Gamification",
+            "desc": "XP, {{levels}} levels, daily streaks and {{badges}} badges — learning feels like a game."
+          }
+        }
       },
-      {
-        "title": "3D interactive lessons",
-        "desc": "3D models controlled by hand gestures (MediaPipe) — anatomy, atoms, the cosmos."
+      "school": {
+        "title": "For parents & schools",
+        "desc": "Teachers, parents, directors and the ministry — each sees the picture they need.",
+        "items": {
+          "dashboards": {
+            "title": "Role dashboards",
+            "desc": "Student, teacher, parent, director and admin — a separate dashboard and analytics for each of the {{roles}} roles."
+          },
+          "teacher": {
+            "title": "Teacher tools",
+            "desc": "Create classes, assign homework (lab experiments too), and see every student’s results and analysis in one place."
+          },
+          "risk": {
+            "title": "Weak-topic analysis",
+            "desc": "Green, yellow and red indicators by subject and topic — instantly see who is struggling and where."
+          },
+          "parentNotify": {
+            "title": "Parent notifications",
+            "desc": "As soon as a child’s homework is checked, the result arrives in the parent’s Telegram."
+          },
+          "career": {
+            "title": "Career-path prediction",
+            "desc": "Based on the child’s strongest subjects, AI suggests suitable career directions."
+          },
+          "geo": {
+            "title": "Ministry geo-dashboard",
+            "desc": "Performance and weak topics by region, district and school — on one interactive map."
+          }
+        }
       },
-      {
-        "title": "Role dashboards",
-        "desc": "Dedicated dashboards and analytics for student, teacher, parent and director."
-      },
-      {
-        "title": "Biometric login",
-        "desc": "Secure, fast sign-in with Face ID / fingerprint (WebAuthn)."
-      },
-      {
-        "title": "GPS auto-detect",
-        "desc": "14 regions, 203 districts — location detected automatically via GPS."
+      "secure": {
+        "title": "Security & convenience",
+        "desc": "Fast sign-in, automatic setup and it works on any device.",
+        "items": {
+          "biometric": {
+            "title": "Biometric sign-in",
+            "desc": "Passwordless, secure and fast sign-in with Face ID or fingerprint (WebAuthn)."
+          },
+          "gps": {
+            "title": "GPS auto-detection",
+            "desc": "Region and district are found automatically via GPS — {{regions}} regions, {{districts}} districts."
+          },
+          "pwa": {
+            "title": "PWA — install as an app",
+            "desc": "Install it from the browser to your home screen — it opens like a regular app on your phone."
+          },
+          "demo": {
+            "title": "Demo sign-in",
+            "desc": "No sign-up: try it in one tap as a student, teacher, parent or director."
+          }
+        }
       }
-    ]
+    }
   },
   "audiences": {
     "badge": "Who it's for",
@@ -173,29 +246,70 @@
   },
   "stats": {
     "badge": "By the numbers",
-    "title": "Nationwide across Uzbekistan",
-    "items": [
-      {
-        "value": 14,
-        "suffix": "",
-        "label": "regions covered"
+    "title": "TekshirAI by the numbers",
+    "subtitle": "The pilot area and what the platform does today — all counted.",
+    "pilot": {
+      "region": "Surkhandarya region",
+      "title_one": "Pilot: Bandikhon district — {{count}} school",
+      "title_other": "Pilot: Bandikhon district — {{count}} schools",
+      "title": "Pilot: Bandikhon district — {{count}} schools",
+      "desc": "TekshirAI is being piloted in the schools of Bandikhon district: for students, teachers, parents and school leadership.",
+      "schools_one": "school in the pilot area",
+      "schools_other": "schools in the pilot area",
+      "schools": "schools in the pilot area",
+      "students_one": "student — pilot coverage",
+      "students_other": "students — pilot coverage",
+      "students": "students — pilot coverage",
+      "loadTest": "students — load-tested",
+      "note": "≈ = estimate: {{schools}} schools × ≈{{perSchool}} students on average. This is pilot coverage (students in the district), not the number of active users."
+    },
+    "items": {
+      "subjects": {
+        "label_one": "school subject",
+        "label_other": "school subjects",
+        "label": "school subjects",
+        "hint": "For AI checking"
       },
-      {
-        "value": 203,
-        "suffix": "",
-        "label": "districts & cities"
+      "grades": {
+        "label": "grades",
+        "hint": "Primary through senior school"
       },
-      {
-        "value": 14,
-        "suffix": "",
-        "label": "school subjects"
+      "roles": {
+        "label_one": "user role",
+        "label_other": "user roles",
+        "label": "user roles",
+        "hint": "Student, teacher, parent, director, admin"
       },
-      {
-        "value": 11,
-        "suffix": "",
-        "label": "grades (1–11)"
+      "models3d": {
+        "label_one": "3D lesson model",
+        "label_other": "3D lesson models",
+        "label": "3D lesson models",
+        "hint": "Biology, chemistry, physics, astronomy"
+      },
+      "lab": {
+        "label_one": "lab experiment",
+        "label_other": "lab experiments",
+        "label": "lab experiments",
+        "hint": "Chemistry & physics + free mode"
+      },
+      "levels": {
+        "label_one": "gamification level",
+        "label_other": "gamification levels",
+        "label": "gamification levels",
+        "hint": "XP, streaks and {{badges}} badges"
+      },
+      "districts": {
+        "label_one": "district on the GPS map",
+        "label_other": "districts on the GPS map",
+        "label": "districts on the GPS map",
+        "hint": "{{regions}} regions — auto-detected"
+      },
+      "hackathon": {
+        "suffix": "st",
+        "label": "place — National AI Hackathon",
+        "hint": "Regional stage, Termez"
       }
-    ]
+    }
   },
   "tech": {
     "badge": "How it's built",

@@ -120,7 +120,7 @@ export default function TeacherSetup() {
   const isReady = firstName.trim() && subject && selectedMaktab && grade
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="min-h-screen app-bg p-4">
       <div className="max-w-md mx-auto">
         <button onClick={() => { localStorage.removeItem('userRole'); navigate('/') }}
           className="flex items-center gap-2 text-gray-500 mb-4 hover:text-gray-700">
@@ -142,12 +142,12 @@ export default function TeacherSetup() {
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Ismingiz</label>
               <input type="text" value={firstName} onChange={e => setFirstName(e.target.value)}
-                placeholder="Ism" className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400" />
+                placeholder="Ism" className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500" />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Familiyangiz</label>
               <input type="text" value={lastName} onChange={e => setLastName(e.target.value)}
-                placeholder="Familiya" className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400" />
+                placeholder="Familiya" className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500" />
             </div>
           </div>
 
@@ -163,7 +163,7 @@ export default function TeacherSetup() {
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1">Viloyat</label>
             <select value={selectedViloyat} onChange={e => { setSelectedViloyat(e.target.value); setSelectedTuman(''); setSelectedMaktab('') }}
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-primary-400">
+              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-primary-500">
               <option value="">Tanlang...</option>
               {viloyatlar.map(v => <option key={v.kod} value={v.nom}>{v.nom}</option>)}
             </select>
@@ -173,7 +173,7 @@ export default function TeacherSetup() {
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Tuman</label>
               <select value={selectedTuman} onChange={e => { setSelectedTuman(e.target.value); setSelectedMaktab('') }}
-                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-primary-400">
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-primary-500">
                 <option value="">Tanlang...</option>
                 {tumanlar.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
@@ -184,7 +184,7 @@ export default function TeacherSetup() {
             <label className="block text-xs font-medium text-gray-600 mb-1">Maktab</label>
             {selectedTuman ? (
               <select value={selectedMaktab} onChange={e => setSelectedMaktab(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-primary-400">
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-primary-500">
                 <option value="">Maktab raqamini tanlang...</option>
                 {Array.from({ length: 100 }, (_, i) => i + 1).map(n => (
                   <option key={n} value={`${n}-sonli maktab`}>{n}-sonli maktab</option>
@@ -224,7 +224,7 @@ export default function TeacherSetup() {
           {error && <p className="text-sm text-danger-500 text-center">{error}</p>}
 
           <button onClick={handleSubmit} disabled={!isReady || loading}
-            className="w-full bg-primary-500 text-white py-3.5 rounded-xl font-semibold text-base hover:bg-primary-600 transition disabled:opacity-40 flex items-center justify-center gap-2">
+            className="w-full bg-primary-600 text-white py-3.5 rounded-xl font-semibold text-base hover:bg-primary-700 transition disabled:opacity-40 flex items-center justify-center gap-2">
             {loading ? <><Loader2 className="w-5 h-5 animate-spin" /> Yuklanmoqda...</> : 'Boshlash'}
           </button>
         </div>

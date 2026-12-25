@@ -34,11 +34,11 @@ export default function BrowserLogin() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+    <div className="min-h-screen app-bg flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         {/* Brend */}
         <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-primary-600 flex items-center justify-center shadow-lg mb-3">
+          <div className="w-16 h-16 rounded-2xl bg-primary-600 flex items-center justify-center shadow-glass mb-3">
             <svg viewBox="0 0 512 512" className="w-9 h-9">
               <path d="M140 268 L226 352 L378 168" fill="none" stroke="#fff" strokeWidth="54"
                 strokeLinecap="round" strokeLinejoin="round" />
@@ -59,7 +59,7 @@ export default function BrowserLogin() {
             <input
               type="text" value={username} onChange={e => setUsername(e.target.value)}
               autoCapitalize="none" autoCorrect="off" placeholder="username"
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400"
+              className="w-full px-3 py-3 rounded-xl border border-gray-200 bg-white/80 text-sm focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
             />
           </div>
 
@@ -68,10 +68,10 @@ export default function BrowserLogin() {
             <div className="relative">
               <input
                 type={showPass ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)}
-                placeholder="••••••" className="w-full px-3 py-2.5 pr-10 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400"
+                placeholder="••••••" className="w-full px-3 py-3 pr-12 rounded-xl border border-gray-200 bg-white/80 text-sm focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
               />
               <button type="button" onClick={() => setShowPass(v => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400">
+                className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-gray-400 hover:text-gray-700" aria-label={showPass ? 'Parolni yashirish' : "Parolni ko'rsatish"}>
                 {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>

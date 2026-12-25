@@ -38,7 +38,7 @@ export default function InstallPrompt() {
 
   return (
     <div className="fixed bottom-0 inset-x-0 z-50 p-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-      <div className="mx-auto max-w-md bg-white rounded-2xl shadow-2xl border border-gray-100 p-3 flex items-center gap-3">
+      <div className="glass-card mx-auto max-w-md rounded-2xl shadow-2xl p-3 flex items-center gap-3">
         <img src="/pwa-192x192.png" alt="" className="w-11 h-11 rounded-xl flex-shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-gray-800">TekshirAI ilovasini o'rnating</p>

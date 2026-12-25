@@ -27,8 +27,8 @@ export default class ErrorBoundary extends Component {
   render() {
     if (!this.state.hasError) return this.props.children
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 max-w-sm w-full text-center">
+      <div className="min-h-screen app-bg flex items-center justify-center p-4">
+        <div className="glass-card rounded-2xl p-6 max-w-sm w-full text-center">
           <div className="text-4xl mb-3">😕</div>
           <h1 className="text-lg font-semibold text-gray-800">Sahifani ko'rsatib bo'lmadi</h1>
           <p className="text-sm text-gray-500 mt-2">
@@ -36,7 +36,7 @@ export default class ErrorBoundary extends Component {
           </p>
           <button
             onClick={this.handleReload}
-            className="mt-5 w-full bg-primary-500 hover:bg-primary-600 text-white py-3 rounded-xl font-semibold transition"
+            className="mt-5 w-full bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-xl font-semibold transition"
           >
             Qayta yuklash
           </button>

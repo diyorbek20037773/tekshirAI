@@ -19,7 +19,7 @@
     "scrollHint": "Pastga suring",
     "stat1": "fan",
     "stat2": "sinf",
-    "stat3": "tuman"
+    "stat3": "maktab · Bandixon piloti"
   },
   "problem": {
     "badge": "Muammo",
@@ -69,33 +69,106 @@
   "features": {
     "badge": "Imkoniyatlar",
     "title": "Bitta platforma — hamma narsa",
-    "subtitle": "O'quvchidan direktorgacha — har kim uchun alohida qiymat.",
-    "items": [
-      {
-        "title": "AI uy vazifa tekshiruvi",
-        "desc": "14 ta fan bo'yicha masala-masala baholash, qadam tushuntirish va real-hayot misollari."
+    "subtitle": "O'quvchidan vazirlikkacha — har kim uchun alohida qiymat. Barcha imkoniyatlar to'rt yo'nalishda.",
+    "new": "Yangi",
+    "groups": {
+      "ai": {
+        "title": "AI tekshiruv",
+        "desc": "Daftar suratidan natijagacha — sun'iy intellekt har bir masalani alohida ko'rib chiqadi.",
+        "items": {
+          "check": {
+            "title": "AI uy vazifa tekshiruvi",
+            "desc": "Daftar suratidan Google Gemini har bir masalani alohida baholaydi: ball, xato qayerda ekani va to'g'ri yechim. {{subjects}} ta fan, 1–11 sinf; yarim ball ham hisobga olinadi."
+          },
+          "chat": {
+            "title": "AI'dan so'rash",
+            "desc": "Xato masala ustida savol bering — sun'iy intellekt tushunmagan joyni sodda tilda, qadam-baqadam tushuntiradi."
+          },
+          "bot": {
+            "title": "Telegram bot va Mini App",
+            "desc": "Botga daftar rasmini yuboring — natija shu yerning o'zida keladi. Bot ichidagi Mini App esa to'liq ilova."
+          }
+        }
       },
-      {
-        "title": "Geymifikatsiya",
-        "desc": "XP, 7 daraja, kunlik streak va nishonlar — o'quvchini o'ynab o'rganishga undaydi."
+      "learn": {
+        "title": "Interaktiv ta'lim",
+        "desc": "Ko'rib, ushlab va o'ynab o'rganish — 3D darslar, virtual laboratoriya va o'yinlar.",
+        "items": {
+          "quiz": {
+            "title": "«Xatodan xotiraga» — viktorina",
+            "desc": "Biologiya, tarix, geografiya, kimyo va ingliz tili bo'yicha vaqtli o'yin-viktorina. Xato qilingan savol mnemonika (qisqartma, kulgili ibora, qisqa hikoya yoki tasavvur) bilan o'rgatiladi, so'ng o'quvchi qayta sinaladi. Kasb agenti farzandning kuchli tomonlarini aniqlab, ota-onaga Telegram orqali xabar beradi."
+          },
+          "lessons3d": {
+            "title": "3D interaktiv darslar",
+            "desc": "Ko'z, miya, yurak, atom, Quyosh tizimi va boshqa — jami {{models}} ta 3D model. Kamera qo'l harakatini taniydi (MediaPipe): model aylantiriladi, qismlari izohlanadi."
+          },
+          "lab": {
+            "title": "Virtual laboratoriya",
+            "desc": "Kimyo va fizikadan {{experiments}} ta tajriba hamda erkin laboratoriya. Kamera qo'lingizni taniydi, sichqoncha yoki barmoq bilan ham ishlaydi. Bir marta yuklab olinsa — internetsiz ishlaydi."
+          },
+          "voice": {
+            "title": "Ovozli o'qituvchi",
+            "desc": "Laboratoriyada har bir qadam o'zbek tilida ovoz bilan tushuntiriladi, xato qilinsa darhol ogohlantiradi. Ovozlar oldindan yozilgan — internetsiz ham eshitiladi."
+          },
+          "gamification": {
+            "title": "Geymifikatsiya",
+            "desc": "XP, {{levels}} daraja, kunlik streak va {{badges}} ta nishon — o'quvchini o'ynab o'rganishga undaydi."
+          }
+        }
       },
-      {
-        "title": "3D interaktiv darslar",
-        "desc": "Qo'l harakati (MediaPipe) bilan boshqariladigan 3D modellar — anatomiya, atom, koinot."
+      "school": {
+        "title": "Ota-ona va maktab uchun",
+        "desc": "O'qituvchi, ota-ona, direktor va vazirlik — har biri o'ziga kerakli manzarani ko'radi.",
+        "items": {
+          "dashboards": {
+            "title": "Rol panellari",
+            "desc": "O'quvchi, o'qituvchi, ota-ona, direktor va admin — {{roles}} ta rolning har biri uchun alohida panel va tahlil."
+          },
+          "teacher": {
+            "title": "O'qituvchi vositalari",
+            "desc": "Sinf yaratish, topshiriq berish (laboratoriya tajribasini ham), har bir o'quvchining natijasi va tahlili bir joyda."
+          },
+          "risk": {
+            "title": "Zaif mavzular tahlili",
+            "desc": "Fan va mavzu kesimida yashil, sariq, qizil ko'rsatkichlar — kim qayerda qiynalayotgani darhol ko'rinadi."
+          },
+          "parentNotify": {
+            "title": "Ota-onaga xabarnoma",
+            "desc": "Farzandning vazifasi tekshirilishi bilan natija ota-onaning Telegramiga keladi."
+          },
+          "career": {
+            "title": "Kasb yo'nalishi bashorati",
+            "desc": "Kuchli fanlariga qarab sun'iy intellekt farzand uchun mos kasb yo'nalishlarini tavsiya qiladi."
+          },
+          "geo": {
+            "title": "Vazirlik geo-dashboardi",
+            "desc": "Viloyat, tuman va maktablar kesimida o'zlashtirish va zaif mavzular — bitta interaktiv xaritada."
+          }
+        }
       },
-      {
-        "title": "Rol dashboardlari",
-        "desc": "O'quvchi, o'qituvchi, ota-ona va direktor uchun alohida panellar va tahlil."
-      },
-      {
-        "title": "Biometrik kirish",
-        "desc": "Face ID / barmoq izi (WebAuthn) bilan xavfsiz va tez kirish."
-      },
-      {
-        "title": "GPS avtomatik aniqlash",
-        "desc": "14 viloyat, 203 tuman — joylashuv GPS orqali avtomatik topiladi."
+      "secure": {
+        "title": "Xavfsizlik va qulaylik",
+        "desc": "Tez kirish, avtomatik sozlash va istalgan qurilmada ishlash.",
+        "items": {
+          "biometric": {
+            "title": "Biometrik kirish",
+            "desc": "Face ID yoki barmoq izi (WebAuthn) bilan parolsiz, xavfsiz va tez kirish."
+          },
+          "gps": {
+            "title": "GPS avtomatik aniqlash",
+            "desc": "Viloyat va tuman GPS orqali avtomatik topiladi — {{regions}} viloyat, {{districts}} tuman."
+          },
+          "pwa": {
+            "title": "PWA — ilova sifatida o'rnatish",
+            "desc": "Brauzerdan bosh ekranga o'rnating — telefonda oddiy ilova kabi ochiladi."
+          },
+          "demo": {
+            "title": "Demo kirish",
+            "desc": "Ro'yxatdan o'tmasdan, bir bosishda o'quvchi, o'qituvchi, ota-ona yoki direktor sifatida sinab ko'ring."
+          }
+        }
       }
-    ]
+    }
   },
   "audiences": {
     "badge": "Kim uchun",
@@ -173,29 +246,52 @@
   },
   "stats": {
     "badge": "Raqamlarda",
-    "title": "O'zbekiston miqyosida",
-    "items": [
-      {
-        "value": 14,
-        "suffix": "",
-        "label": "viloyat qamrovi"
+    "title": "TekshirAI raqamlarda",
+    "subtitle": "Pilot hududi va platformaning hozirgi imkoniyatlari — hammasi sanab chiqilgan.",
+    "pilot": {
+      "region": "Surxondaryo viloyati",
+      "title": "Pilot: Bandixon tumani — {{count}} ta maktab",
+      "desc": "TekshirAI Bandixon tumanidagi maktablarda sinovdan o'tkazilmoqda: o'quvchilar, o'qituvchilar, ota-onalar va maktab rahbariyati uchun.",
+      "schools": "maktab — pilot hududida",
+      "students": "o'quvchi — pilot qamrovi",
+      "loadTest": "o'quvchi yuklamasida sinovdan o'tgan",
+      "note": "≈ — taxminiy hisob: {{schools}} ta maktab × o'rtacha ≈{{perSchool}} o'quvchi. Bu pilot qamrovi (tumandagi o'quvchilar soni), faol foydalanuvchilar soni emas."
+    },
+    "items": {
+      "subjects": {
+        "label": "o'quv fani",
+        "hint": "AI tekshiruvi uchun"
       },
-      {
-        "value": 203,
-        "suffix": "",
-        "label": "tuman va shahar"
+      "grades": {
+        "label": "sinf",
+        "hint": "Boshlang'ichdan yuqori sinfgacha"
       },
-      {
-        "value": 14,
-        "suffix": "",
-        "label": "o'quv fani"
+      "roles": {
+        "label": "foydalanuvchi roli",
+        "hint": "O'quvchi, o'qituvchi, ota-ona, direktor, admin"
       },
-      {
-        "value": 11,
-        "suffix": "",
-        "label": "sinf (1–11)"
+      "models3d": {
+        "label": "3D dars modeli",
+        "hint": "Biologiya, kimyo, fizika, astronomiya"
+      },
+      "lab": {
+        "label": "laboratoriya tajribasi",
+        "hint": "Kimyo va fizika + erkin rejim"
+      },
+      "levels": {
+        "label": "geymifikatsiya darajasi",
+        "hint": "XP, streak va {{badges}} ta nishon"
+      },
+      "districts": {
+        "label": "tuman GPS xaritasida",
+        "hint": "{{regions}} viloyat — avtomatik aniqlash"
+      },
+      "hackathon": {
+        "suffix": "-o'rin",
+        "label": "National AI Hackathon",
+        "hint": "Hududiy bosqich, Termiz"
       }
-    ]
+    }
   },
   "tech": {
     "badge": "Qanday qurilgan",

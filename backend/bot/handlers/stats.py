@@ -1,21 +1,17 @@
 """/stats buyrug'i — shaxsiy statistika + gamification + kasb yo'nalishi."""
 
 import logging
-from collections import defaultdict
 from telegram import Update
 from telegram.ext import ContextTypes
-from sqlalchemy import select, and_, desc
 
 from backend.database import async_session
-from backend.models.submission import Submission
 from backend.services.analytics import analytics_service
 from backend.services.gamification import gamification_service
-from backend.services.gemini_service import GeminiService
+from backend.services.career_service import build_career_prediction
 from backend.bot.messages import STATS_MESSAGE, GAMIFICATION_STATS, CAREER_PREDICTION_MESSAGE, CAREER_NOT_READY_MESSAGE
 from backend.bot.utils import esc, send_html, get_user_by_tg
 from backend.config import settings
 
-gemini_service = GeminiService()
 
 logger = logging.getLogger(__name__)
 
@@ -83,67 +79,18 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     full_text = stats_text + "\n\n" + game_text
     await send_html(full_text, send=message.reply_text)
 
-    # === KASB YO'NALISHI ===
+    # === KASB YO'NALISHI === (homework + quizzes, shared with the API: career_service)
     try:
-        # Submissionlarni olish (yangi session — oldingisi yopilgan)
         async with async_session() as session:
-            subs_result = await session.execute(
-                select(Submission)
-                .where(and_(Submission.student_id == user.id, Submission.status == "completed"))
-                .order_by(desc(Submission.created_at))
-                .limit(100)
-            )
-            submissions = subs_result.scalars().all()
+            user = await get_user_by_tg(session, user_tg_id, roles=("student",), fallback=False)
+            prediction = await build_career_prediction(session, user) if user else {"ready": False}
 
-        if len(submissions) < 5:
-            await message.reply_text(CAREER_NOT_READY_MESSAGE.format(current=len(submissions)))
+        if not prediction.get("ready"):
+            if not prediction.get("error"):
+                current = prediction.get("total_submissions", 0) + prediction.get("total_quizzes", 0)
+                await message.reply_text(CAREER_NOT_READY_MESSAGE.format(current=current))
             return
-
-        # Fan bo'yicha o'rtacha ball
-        subject_scores = defaultdict(list)
-        all_weak, all_strong = [], []
-        for sub in submissions:
-            subj = sub.subject or "matematika"
-            if sub.score is not None:
-                subject_scores[subj].append(sub.score)
-            ai = sub.ai_result
-            if ai:
-                all_weak.extend(str(t) for t in (ai.get("weak_topics") or []) if t)
-                for p in ai.get("problems") or []:
-                    if not isinstance(p, dict):
-                        continue
-                    try:
-                        good = float(p.get("score") or 0) >= 1
-                    except (TypeError, ValueError):
-                        good = False
-                    if good:
-                        all_strong.append(str(p.get("problem_text") or "")[:50])
-
-        subjects_avg = {s: round(sum(sc) / len(sc), 1) for s, sc in subject_scores.items()}
-
-        if len(subjects_avg) < 2:
-            await message.reply_text(CAREER_NOT_READY_MESSAGE.format(current=len(submissions)))
-            return
-
-        weak_counts = defaultdict(int)
-        for t in all_weak:
-            weak_counts[t] += 1
-        top_weak = [t for t, _ in sorted(weak_counts.items(), key=lambda x: -x[1])[:5]]
-
-        strong_counts = defaultdict(int)
-        for t in all_strong:
-            strong_counts[t] += 1
-        top_strong = [t for t, _ in sorted(strong_counts.items(), key=lambda x: -x[1])[:5]]
-
-        prediction = await gemini_service.predict_career({
-            "grade": user.grade or 7,
-            "total_submissions": len(submissions),
-            "subjects": subjects_avg,
-            "weak_topics": top_weak,
-            "strong_topics": top_strong,
-        })
-
-        if prediction.get("error") or not prediction.get("career_directions"):
+        if not prediction.get("career_directions"):
             return
 
         # Formatlab chiqarish

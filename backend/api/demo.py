@@ -9,9 +9,11 @@ ota-ona o'quvchiga bog'langan, direktor tasdiqlangan.
 DEMO_MODE=0 qilib o'chiriladi.
 """
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import settings
@@ -35,6 +37,13 @@ SHARED = {
     "parent": {"telegram_id": -900003, "full_name": "Demo Ota-ona", "username": "demo_otaona", "gender": "male"},
     "director": {"telegram_id": -900004, "full_name": "Demo Direktor", "username": "demo_direktor", "gender": "male"},
 }
+# Concurrent first-time demo logins used to create duplicate shared accounts: each request
+# saw no row (the other's insert was not committed yet) and inserted its own. The lock is
+# held until COMMIT. asyncio.Lock serializes requests of this worker before they take a DB
+# connection; the transaction-scoped advisory lock also covers several workers/processes.
+_demo_lock = asyncio.Lock()
+_DEMO_ADVISORY_KEY = 0x7E5A1D  # arbitrary app-wide constant for pg_advisory_xact_lock
+
 ROLE_NAMES = {"student": "O'quvchi", "teacher": "O'qituvchi", "parent": "Ota-ona", "director": "Direktor"}
 
 
@@ -102,6 +111,14 @@ async def demo_login(data: DemoLogin, db: AsyncSession = Depends(get_db)):
     if data.role not in SHARED:
         raise HTTPException(status_code=400, detail="Noto'g'ri rol")
 
+    async with _demo_lock:
+        await db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _DEMO_ADVISORY_KEY})
+        result = await _demo_login_locked(data, db)
+        await db.commit()  # make the accounts visible before the next request takes the lock
+    return result
+
+
+async def _demo_login_locked(data: DemoLogin, db: AsyncSession) -> dict:
     shared = await _ensure_demo_world(db)
 
     if data.telegram_id and data.telegram_id > 0:

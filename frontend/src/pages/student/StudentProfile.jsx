@@ -67,8 +67,8 @@ export default function StudentProfile() {
   const avatarSrc = studentGender === 'female' ? '/avatars/girl.jpg' : '/avatars/boy.jpg'
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-4 py-4">
+    <div className="min-h-screen app-bg">
+      <div className="glass-nav px-4 py-4">
         <div className="max-w-lg mx-auto flex items-center gap-3">
           <Link to="/student" className="p-2 hover:bg-gray-100 rounded-lg">
             <ArrowLeft className="w-5 h-5 text-gray-600" />
@@ -85,22 +85,22 @@ export default function StudentProfile() {
         ) : (
           <>
             {/* Shaxsiy ma'lumotlar */}
-            <div className="bg-gradient-to-r from-primary-500 to-primary-600 rounded-xl p-5 text-white">
+            <div className="glass-card rounded-2xl p-5 border-t-4 border-t-primary-500">
               <div className="flex items-center gap-4">
-                <img src={avatarSrc} alt="Avatar" className="w-20 h-20 rounded-full object-cover border-3 border-white/30 shadow-lg" />
+                <img src={avatarSrc} alt="Avatar" className="w-20 h-20 rounded-full object-cover ring-2 ring-white shadow-sm" />
                 <div>
-                  <h2 className="text-xl font-bold">{name}</h2>
-                  {username && <p className="text-primary-100 text-sm">@{username}</p>}
+                  <h2 className="text-xl font-bold text-gray-900">{name}</h2>
+                  {username && <p className="text-gray-500 text-sm">@{username}</p>}
                   <div className="flex gap-2 mt-1 flex-wrap">
-                    <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full">{grade}-{classLetter ? `${classLetter} ` : ''}sinf</span>
-                    {maktab && <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full">{maktab}</span>}
+                    <span className="text-xs bg-primary-50 text-primary-700 px-2 py-0.5 rounded-full">{grade}-{classLetter ? `${classLetter} ` : ''}sinf</span>
+                    {maktab && <span className="text-xs bg-primary-50 text-primary-700 px-2 py-0.5 rounded-full">{maktab}</span>}
                   </div>
                 </div>
               </div>
               {profile?.is_premium && (
-                <div className="mt-3 flex items-center gap-1 bg-yellow-500/20 px-3 py-1.5 rounded-lg">
-                  <Crown className="w-4 h-4 text-yellow-300" />
-                  <span className="text-xs text-yellow-100 font-medium">Premium obunachi</span>
+                <div className="mt-3 inline-flex items-center gap-1 bg-yellow-50 border border-yellow-200 px-3 py-1.5 rounded-lg">
+                  <Crown className="w-4 h-4 text-yellow-500" />
+                  <span className="text-xs text-yellow-700 font-medium">Premium obunachi</span>
                 </div>
               )}
             </div>
@@ -109,7 +109,7 @@ export default function StudentProfile() {
             <BiometricEnroll />
 
             {/* Gamification */}
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <div className="glass-card rounded-xl p-4">
               <h3 className="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-yellow-500" /> Yutuqlarim
               </h3>
@@ -138,7 +138,7 @@ export default function StudentProfile() {
                     <span>{nextLevel.emoji} {nextLevel.name}</span>
                   </div>
                   <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-purple-400 to-purple-600 rounded-full transition-all"
+                    <div className="h-full bg-purple-500 rounded-full transition-all"
                       style={{ width: `${xpProgress}%` }}></div>
                   </div>
                   <p className="text-[10px] text-gray-400 mt-1 text-center">Keyingi darajagacha {nextLevel.xp - xp} ball qoldi</p>
@@ -160,7 +160,7 @@ export default function StudentProfile() {
             </div>
 
             {/* Statistika */}
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <div className="glass-card rounded-xl p-4">
               <h3 className="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-2">
                 <Target className="w-4 h-4 text-green-500" /> Statistika
               </h3>
@@ -206,7 +206,7 @@ export default function StudentProfile() {
             </div>
 
             {/* Kasb yo'nalishi */}
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <div className="glass-card rounded-xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
                   <Compass className="w-4 h-4 text-purple-500" /> Kasb yo'nalishi
@@ -248,7 +248,7 @@ export default function StudentProfile() {
                         <p className="text-xs text-gray-600">{c.advice}</p>
                       </div>
                       <div className="mt-2 w-full bg-gray-100 rounded-full h-1.5">
-                        <div className="bg-gradient-to-r from-purple-400 to-purple-600 h-1.5 rounded-full"
+                        <div className="bg-purple-500 h-1.5 rounded-full"
                           style={{ width: `${c.match_score}%` }}></div>
                       </div>
                     </div>
@@ -273,7 +273,7 @@ export default function StudentProfile() {
             </div>
 
             {/* Ota-ona bog'lanishi */}
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <div className="glass-card rounded-xl p-4">
               <h3 className="text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                 <Shield className="w-4 h-4 text-blue-500" /> Ota-ona bog'lanishi
               </h3>

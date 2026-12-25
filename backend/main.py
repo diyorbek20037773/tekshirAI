@@ -2,13 +2,15 @@
 
 import logging
 import asyncio
+import hashlib
+import hmac
 from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from backend.config import settings
 from backend.api.router import api_router
@@ -47,6 +49,14 @@ async def _stop_bot(app_) -> None:
         logger.warning(f"Bot to'xtatishda xato: {type(e).__name__}: {_redact(str(e))}")
 
 
+WEBHOOK_PATH = "/api/telegram/webhook"
+
+
+def _webhook_secret() -> str:
+    """Secret Telegram echoes in X-Telegram-Bot-Api-Secret-Token; derived, so no extra env var."""
+    return hashlib.sha256(f"tg-webhook:{settings.SECRET_KEY}".encode()).hexdigest()
+
+
 async def _run_bot_with_retry() -> None:
     """Start bot polling in the background. Network errors at boot (e.g. the container's
     network not ready yet) are retried with backoff instead of leaving the bot dead."""
@@ -61,9 +71,20 @@ async def _run_bot_with_retry() -> None:
         try:
             await app_.initialize()
             await app_.start()
-            await app_.updater.start_polling(drop_pending_updates=True)
+            if settings.bot_webhook_mode:
+                # Webhook (BOT_MODE=webhook, e.g. Render Free): Telegram POSTs updates to
+                # /api/telegram/webhook, and an incoming update wakes a spun-down service.
+                # Pending updates are kept: the update that woke us must not be dropped.
+                # The webhook is never deleted on shutdown, so a sleeping service stays reachable.
+                await app_.bot.set_webhook(
+                    url=f"{settings.webhook_base_url}{WEBHOOK_PATH}",
+                    secret_token=_webhook_secret(),
+                    drop_pending_updates=False,
+                )
+            else:
+                await app_.updater.start_polling(drop_pending_updates=True)
             bot_app = app_
-            logger.info("Telegram bot ishga tushdi (polling mode)")
+            logger.info(f"Telegram bot ishga tushdi ({'webhook' if settings.bot_webhook_mode else 'polling'} mode)")
             return
         except asyncio.CancelledError:
             await _stop_bot(app_)
@@ -126,6 +147,7 @@ async def lifespan(app: FastAPI):
             import backend.models.lesson
             import backend.models.webauthn
             import backend.models.lab
+            import backend.models.quiz
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
                 # Yangi ustunlar qo'shish (create_all mavjud jadvalga ustun qo'shmaydi)
@@ -153,12 +175,28 @@ async def lifespan(app: FastAPI):
                     "CREATE INDEX IF NOT EXISTS ix_submissions_assignment_id ON submissions (assignment_id)",
                     # Virtual laboratoriya topshiriqlari
                     "ALTER TABLE assignments ADD COLUMN IF NOT EXISTS lab_experiment VARCHAR(64)",
+                    # Telegram ID > 2^31 (ko'pchilik akkauntlar) ratings'da 500 berardi
+                    "ALTER TABLE ratings ALTER COLUMN telegram_id TYPE BIGINT",
+                    # Performance indexes (load test: ~1-5 -> ~70 req/s at 13k students)
+                    "CREATE INDEX IF NOT EXISTS ix_submissions_student_created ON submissions (student_id, created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS ix_submissions_classroom_id ON submissions (classroom_id)",
+                    "CREATE INDEX IF NOT EXISTS ix_submissions_created_at ON submissions (created_at)",
+                    "CREATE INDEX IF NOT EXISTS ix_users_maktab_role ON users (maktab, role)",
+                    "CREATE INDEX IF NOT EXISTS ix_users_parent_id ON users (parent_id)",
+                    "CREATE INDEX IF NOT EXISTS ix_classroom_students_student ON classroom_students (student_id)",
+                    "CREATE INDEX IF NOT EXISTS ix_conversations_submission ON conversations (submission_id)",
+                    "CREATE INDEX IF NOT EXISTS ix_conversations_student ON conversations (student_id)",
+                    "CREATE INDEX IF NOT EXISTS ix_assignments_teacher_created ON assignments (teacher_id, created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS ix_assignments_classroom ON assignments (classroom_id)",
                 ]
                 for sql in migrations:
+                    # Savepoint per statement: in Postgres one failed statement
+                    # aborts the whole transaction, silently skipping the rest.
                     try:
-                        await conn.execute(text(sql))
-                    except Exception:
-                        pass
+                        async with conn.begin_nested():
+                            await conn.execute(text(sql))
+                    except Exception as e:
+                        logger.warning(f"Migration skipped ({sql[:60]}...): {e.__class__.__name__}")
             logger.info("DB jadvallar tekshirildi / yaratildi")
             # Lessons seed (idempotent)
             try:
@@ -176,7 +214,9 @@ async def lifespan(app: FastAPI):
                 await asyncio.sleep(2)
 
     # Telegram bot ishga tushirish (fonda, qayta urinish bilan)
-    if settings.TELEGRAM_BOT_TOKEN:
+    if settings.TELEGRAM_BOT_TOKEN and settings.bot_webhook_mode and not settings.webhook_base_url.startswith("https://"):
+        logger.error("BOT_MODE=webhook, lekin WEBHOOK_BASE_URL / RENDER_EXTERNAL_URL https emas yoki bo'sh — bot ishga tushmaydi")
+    elif settings.TELEGRAM_BOT_TOKEN:
         _bot_task = asyncio.create_task(_run_bot_with_retry())
     else:
         logger.warning("TELEGRAM_BOT_TOKEN yo'q, bot ishga tushmaydi")
@@ -228,6 +268,26 @@ app.include_router(api_router)
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "bot_running": bot_app is not None}
+
+
+@app.post(WEBHOOK_PATH, include_in_schema=False)
+async def telegram_webhook(request: Request):
+    """Telegram updates in BOT_MODE=webhook. Queued, not awaited: grading takes 15-30s and
+    Telegram re-sends an update whose request times out (duplicate checks)."""
+    if not settings.bot_webhook_mode:
+        return Response(status_code=404)
+    sent = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not hmac.compare_digest(sent.encode(), _webhook_secret().encode()):
+        return Response(status_code=403)
+    if bot_app is None:
+        return Response(status_code=503)  # still starting: Telegram retries later
+    from telegram import Update
+    try:
+        update = Update.de_json(await request.json(), bot_app.bot)
+    except Exception:
+        return Response(status_code=400)
+    await bot_app.update_queue.put(update)
+    return Response(status_code=200)
 
 
 def _safe_static_path(base: Path, rel: str) -> Path | None:

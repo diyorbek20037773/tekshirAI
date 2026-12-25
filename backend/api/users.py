@@ -5,7 +5,7 @@ from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query as Q
 from pydantic import BaseModel
-from sqlalchemy import select, func
+from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
@@ -478,26 +478,20 @@ async def get_all_students(
     db: AsyncSession = Depends(get_db),
 ):
     """O'quvchilar ro'yxati. maktab, sinf, fan parametrlari bilan filtr."""
-    # One GROUP BY subquery for all students instead of one query per student
-    sub_stats = (
-        select(
-            Submission.student_id,
-            func.count(Submission.id).label("count"),
-            func.avg(Submission.score).label("avg_score"),
-        )
-        .where(Submission.status == "completed")
-        .group_by(Submission.student_id)
-        .subquery()
-    )
+    # One LEFT JOIN + GROUP BY over the FILTERED students only. The old version
+    # aggregated every student's submissions in a subquery before applying the
+    # maktab/grade filters (a full scan of submissions on every dashboard load).
     query = (
         select(
             User.id, User.telegram_id, User.username, User.full_name, User.gender,
             User.grade, User.class_letter, User.subject, User.viloyat, User.tuman,
             User.maktab, User.created_at,
-            sub_stats.c.count, sub_stats.c.avg_score,
+            func.count(Submission.id).label("count"),
+            func.avg(Submission.score).label("avg_score"),
         )
-        .outerjoin(sub_stats, sub_stats.c.student_id == User.id)
+        .outerjoin(Submission, and_(Submission.student_id == User.id, Submission.status == "completed"))
         .where(User.role == "student")
+        .group_by(User.id)
     )
     if maktab:
         query = query.where(User.maktab == maktab)

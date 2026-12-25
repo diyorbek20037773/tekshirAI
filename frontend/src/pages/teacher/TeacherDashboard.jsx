@@ -43,14 +43,14 @@ function StatCard({ icon: Icon, title, value, color }) {
     purple: 'bg-purple-50 text-purple-500',
   }
   return (
-    <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+    <div className="glass-card rounded-xl p-4">
       <div className="flex items-center gap-3">
         <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${colors[color]}`}>
           <Icon className="w-5 h-5" />
         </div>
         <div>
           <p className="text-xs text-gray-500">{title}</p>
-          <p className="text-xl font-bold text-gray-800">{value}</p>
+          <p className="text-xl font-bold text-gray-900 tabular-nums">{value}</p>
         </div>
       </div>
     </div>
@@ -447,8 +447,8 @@ export default function TeacherDashboard() {
   if (selectedSubmission) {
     const probs = selectedSubmission.ai_result?.problems || []
     return (
-      <div className="min-h-screen bg-gray-50">
-        <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-10">
+      <div className="min-h-screen app-bg">
+        <div className="glass-nav px-4 py-3 sticky top-0 z-10">
           <div className="max-w-lg mx-auto flex items-center gap-3">
             <button onClick={goBackDetail} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Orqaga">
               <ArrowLeft className="w-5 h-5 text-gray-600" />
@@ -469,7 +469,7 @@ export default function TeacherDashboard() {
         <div className="max-w-lg mx-auto p-4 space-y-4">
           {/* Rasm */}
           {selectedSubmission.image_url && (
-            <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
+            <div className="glass-card rounded-2xl overflow-hidden">
               <img src={selectedSubmission.image_url} alt="Vazifa" className="w-full max-h-96 object-contain bg-gray-50" />
             </div>
           )}
@@ -477,11 +477,11 @@ export default function TeacherDashboard() {
           {/* Baho */}
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-success-50 rounded-xl p-3 text-center">
-              <p className="text-2xl font-bold text-success-600">{Math.round(selectedSubmission.score || 0)}%</p>
+              <p className="text-2xl font-bold text-success-600 tabular-nums">{Math.round(selectedSubmission.score || 0)}%</p>
               <p className="text-[10px] text-gray-500">Ball</p>
             </div>
             <div className="bg-primary-50 rounded-xl p-3 text-center">
-              <p className="text-2xl font-bold text-primary-600">{selectedSubmission.correct_count}/{selectedSubmission.total_problems}</p>
+              <p className="text-2xl font-bold text-primary-600 tabular-nums">{selectedSubmission.correct_count}/{selectedSubmission.total_problems}</p>
               <p className="text-[10px] text-gray-500">To'g'ri</p>
             </div>
             <div className="bg-danger-50 rounded-xl p-3 text-center">
@@ -492,7 +492,7 @@ export default function TeacherDashboard() {
 
           {/* Masalalar */}
           {probs.length > 0 && (
-            <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+            <div className="glass-card rounded-2xl p-4">
               <h3 className="text-sm font-bold text-gray-800 mb-3">Masalalar tahlili</h3>
               <div className="space-y-2">
                 {probs.map((p, i) => (
@@ -535,8 +535,8 @@ export default function TeacherDashboard() {
   if (selectedAssignment) {
     const labExp = selectedAssignment.lab_experiment ? getExperiment(selectedAssignment.lab_experiment) : null
     return (
-      <div className="min-h-screen bg-gray-50">
-        <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-10">
+      <div className="min-h-screen app-bg">
+        <div className="glass-nav px-4 py-3 sticky top-0 z-10">
           <div className="max-w-lg mx-auto flex items-center gap-3">
             <button onClick={goBackDetail} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Orqaga">
               <ArrowLeft className="w-5 h-5 text-gray-600" />
@@ -556,16 +556,16 @@ export default function TeacherDashboard() {
 
         <div className="max-w-lg mx-auto p-4 space-y-3">
           {selectedAssignment.description && (
-            <div className="bg-white rounded-xl p-3 border border-gray-100">
+            <div className="glass-card rounded-xl p-3">
               <p className="text-sm text-gray-700">{selectedAssignment.description}</p>
             </div>
           )}
 
           {selectedAssignment.lab_experiment && (
-            <div className="bg-cyan-50 rounded-xl p-3 border border-cyan-100 flex items-center gap-3">
+            <div className="glass-card rounded-xl p-3 flex items-center gap-3 border-l-4 border-l-primary-500">
               <span className="text-2xl">{labExp?.icon || '🧪'}</span>
               <div className="flex-1 min-w-0">
-                <p className="text-[10px] font-semibold text-cyan-700 uppercase tracking-wide">Virtual laboratoriya</p>
+                <p className="text-[10px] font-semibold text-primary-700 uppercase tracking-wide">Virtual laboratoriya</p>
                 <p className="text-sm font-medium text-gray-800 truncate">{labExp?.title || selectedAssignment.lab_experiment}</p>
               </div>
             </div>
@@ -578,13 +578,13 @@ export default function TeacherDashboard() {
             </div>
           ) : selectedAssignment.lab_experiment ? (
             labResults.length === 0 ? (
-              <div className="bg-white rounded-xl p-8 text-center border border-gray-100">
+              <div className="glass-card rounded-xl p-8 text-center">
                 <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-2" />
                 <p className="text-sm text-gray-500">Hali hech kim bajarmagan</p>
                 <p className="text-xs text-gray-400 mt-1">O'quvchilar tajribani laboratoriyada yakunlagach, natijalari shu yerda ko'rinadi.</p>
               </div>
             ) : (
-              <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
+              <div className="glass-card rounded-2xl overflow-hidden">
                 <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                   <h3 className="text-sm font-bold text-gray-800">Bajarganlar</h3>
                   <span className="text-xs bg-primary-100 text-primary-700 px-2 py-0.5 rounded-full">{labResults.length}</span>
@@ -614,12 +614,12 @@ export default function TeacherDashboard() {
               </div>
             )
           ) : assignmentSubmissions.length === 0 ? (
-            <div className="bg-white rounded-xl p-8 text-center border border-gray-100">
+            <div className="glass-card rounded-xl p-8 text-center">
               <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-2" />
               <p className="text-sm text-gray-500">Hali hech kim bajarmagan</p>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
+            <div className="glass-card rounded-2xl overflow-hidden">
               <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                 <h3 className="text-sm font-bold text-gray-800">Bajarganlar</h3>
                 <span className="text-xs bg-primary-100 text-primary-700 px-2 py-0.5 rounded-full">{assignmentSubmissions.length}</span>
@@ -682,8 +682,8 @@ export default function TeacherDashboard() {
 
   return (
     <PullToRefresh>
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-4 py-4">
+    <div className="min-h-screen app-bg">
+      <div className="glass-nav sticky top-0 z-20 px-4 py-3 border-t-4 border-t-primary-500">
         <div className="max-w-lg mx-auto flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold text-gray-800">Salom, {teacherName.split(' ')[0]}!</h1>
@@ -691,9 +691,9 @@ export default function TeacherDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <Link to="/teacher/profile">
-              <img src={localStorage.getItem('teacherGender') === 'female' ? '/avatars/teacher_female.jpg' : '/avatars/teacher_male.jpg'} alt="Profil" className="w-9 h-9 rounded-full object-cover border-2 border-gray-200" />
+              <img src={localStorage.getItem('teacherGender') === 'female' ? '/avatars/teacher_female.jpg' : '/avatars/teacher_male.jpg'} alt="Profil" className="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow-sm" />
             </Link>
-            <button onClick={handleLogout} className="p-2 text-gray-400 hover:text-red-500">
+            <button onClick={handleLogout} className="icon-btn" aria-label="Chiqish">
               <LogOut className="w-5 h-5" />
             </button>
           </div>
@@ -703,21 +703,21 @@ export default function TeacherDashboard() {
       <div className="max-w-lg mx-auto p-4 space-y-5">
         {/* Notification */}
         {notification && (
-          <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-4 text-white shadow-lg animate-pulse">
+          <div className="glass-strong rounded-2xl p-4 border-l-4 border-l-primary-500 bg-primary-50/80" role="status">
             <div className="flex items-center gap-3">
               <img src={notification.gender === 'female' ? '/avatars/girl.jpg' : '/avatars/boy.jpg'}
-                alt="" className="w-12 h-12 rounded-full object-cover border-2 border-white/40" />
+                alt="" className="w-12 h-12 rounded-full object-cover ring-2 ring-white" />
               <div className="flex-1">
-                <p className="text-sm font-bold">Yangi natija!</p>
-                <p className="text-xs text-blue-100">
-                  <span className="font-semibold text-white">{notification.name}</span>{' '}
+                <p className="text-sm font-bold text-gray-900">Yangi natija!</p>
+                <p className="text-xs text-gray-600">
+                  <span className="font-semibold text-gray-900">{notification.name}</span>{' '}
                   {notification.subject ? `${displaySubject(notification.subject)} fanidan vazifa tekshirdi` : 'vazifa tekshirdi'}
                 </p>
-                <p className="text-xs text-blue-100 mt-0.5">
-                  Natija: <span className="font-bold text-white">{notification.score}%</span> ({notification.correct}/{notification.total})
+                <p className="text-xs text-gray-600 mt-0.5">
+                  Natija: <span className="font-bold text-gray-900">{notification.score}%</span> ({notification.correct}/{notification.total})
                 </p>
               </div>
-              <button onClick={() => setNotification(null)} className="text-white/60 hover:text-white p-1" aria-label="Yopish">
+              <button onClick={() => setNotification(null)} className="icon-btn -mr-2" aria-label="Yopish">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -725,13 +725,12 @@ export default function TeacherDashboard() {
         )}
 
         {/* Hikmatli so'z */}
-        <div className="bg-primary-50 rounded-xl px-4 py-3 border border-primary-100">
-          <p className="text-xs text-primary-700 italic">"{teacherQuote.text}"</p>
-          {teacherQuote.author && <p className="text-[10px] text-primary-400 mt-0.5">— {teacherQuote.author}</p>}
-        </div>
+        <p className="text-xs text-primary-700 italic border-l-2 border-primary-300 pl-3">
+          "{teacherQuote.text}"{teacherQuote.author && <span className="not-italic text-primary-400"> — {teacherQuote.author}</span>}
+        </p>
 
         {/* === VAZIFA TEKSHIRISH / YUBORISH === */}
-        <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+        <div className="glass-card rounded-xl p-4">
           <h2 className="text-base font-semibold text-gray-800 mb-3">Dars vaqtida tekshirish</h2>
           <p className="text-xs text-gray-500 mb-3">O'quvchi daftarini suratga olib, AI orqali tekshiring</p>
 
@@ -748,11 +747,11 @@ export default function TeacherDashboard() {
           {!capturedImage && !checkResult && (
             <div className="grid grid-cols-2 gap-2">
               <button onClick={openCamera}
-                className="flex items-center justify-center gap-2 bg-primary-500 text-white py-3 rounded-xl font-semibold hover:bg-primary-600 transition active:scale-95">
+                className="flex items-center justify-center gap-2 bg-primary-600 text-white py-3 rounded-xl font-semibold hover:bg-primary-700 transition active:scale-95">
                 <Camera className="w-5 h-5" /> Suratga olish
               </button>
               <button onClick={() => checkGalleryRef.current?.click()}
-                className="flex items-center justify-center gap-2 bg-white border border-primary-200 text-primary-600 py-3 rounded-xl font-semibold hover:bg-primary-50 transition active:scale-95">
+                className="flex items-center justify-center gap-2 min-h-[44px] bg-white/80 border border-primary-200 text-primary-600 py-3 rounded-xl font-semibold hover:bg-primary-50 transition active:scale-95">
                 <Image className="w-5 h-5" /> Galereyadan
               </button>
             </div>
@@ -829,57 +828,47 @@ export default function TeacherDashboard() {
                 </>
               )}
               <button onClick={() => { setCheckResult(null); setCapturedImage(null) }}
-                className="w-full bg-gray-100 text-gray-700 py-2.5 rounded-xl font-medium hover:bg-gray-200 transition">
+                className="btn-secondary w-full rounded-xl">
                 Yangi tekshirish
               </button>
             </div>
           )}
         </div>
 
-        {/* === INTERAKTIV 3D DARSLAR === */}
-        <button
-          onClick={() => navigate('/teacher/lessons')}
-          className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 rounded-xl p-4 text-left hover:shadow-lg transition-all active:scale-[0.98] flex items-center gap-3 mb-1"
-        >
-          <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl flex-shrink-0">
-            🧬
-          </div>
-          <div className="flex-1 min-w-0 text-white">
-            <div className="text-sm font-bold">Interaktiv 3D darslar</div>
-            <div className="text-xs text-white/80 mt-0.5">Biologiya, kimyo, fizika, astronomiya</div>
-          </div>
-          <span className="text-white/70 text-xl">→</span>
-        </button>
-
-        {/* === VIRTUAL LABORATORIYA === */}
-        <button
-          onClick={() => navigate('/lab')}
-          className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 rounded-xl p-4 text-left hover:shadow-lg transition-all active:scale-[0.98] flex items-center gap-3 mb-1"
-        >
-          <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl flex-shrink-0">
-            🧪
-          </div>
-          <div className="flex-1 min-w-0 text-white">
-            <div className="text-sm font-bold">Virtual laboratoriya</div>
-            <div className="text-xs text-white/80 mt-0.5">Kimyo va fizika tajribalari — qo'l harakati bilan</div>
-          </div>
-          <span className="text-white/70 text-xl">→</span>
-        </button>
+        {/* === INTERAKTIV 3D DARSLAR + VIRTUAL LABORATORIYA === */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={() => navigate('/teacher/lessons')}
+            className="glass-card rounded-2xl p-3.5 text-left hover:bg-white/90 transition active:scale-[0.98] flex flex-col gap-2"
+          >
+            <span className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-xl" aria-hidden="true">🧬</span>
+            <span className="text-sm font-bold text-blue-700">Interaktiv 3D darslar</span>
+            <span className="text-xs text-gray-500 leading-snug">Biologiya, kimyo, fizika, astronomiya</span>
+          </button>
+          <button
+            onClick={() => navigate('/lab')}
+            className="glass-card rounded-2xl p-3.5 text-left hover:bg-white/90 transition active:scale-[0.98] flex flex-col gap-2"
+          >
+            <span className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center text-xl" aria-hidden="true">🧪</span>
+            <span className="text-sm font-bold text-emerald-700">Virtual laboratoriya</span>
+            <span className="text-xs text-gray-500 leading-snug">Kimyo va fizika tajribalari — qo'l harakati bilan</span>
+          </button>
+        </div>
 
         {/* === TOPSHIRIQ YUBORISH === */}
-        <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+        <div className="glass-card rounded-xl p-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-base font-semibold text-gray-800 flex items-center gap-2">
               <ClipboardList className="w-5 h-5 text-primary-500" /> Topshiriqlar
             </h2>
             <button onClick={() => setShowNewAssignment(!showNewAssignment)}
-              className="flex items-center gap-1 text-xs font-medium text-primary-600 bg-primary-50 px-3 py-1.5 rounded-lg hover:bg-primary-100">
+              className="flex items-center gap-1 text-xs font-medium text-primary-600 bg-primary-50 px-3 min-h-[36px] rounded-lg hover:bg-primary-100">
               <Plus className="w-4 h-4" /> Yangi
             </button>
           </div>
 
           {showNewAssignment && (
-            <div className="bg-gray-50 rounded-xl p-3 mb-3 space-y-2">
+            <div className="glass-well rounded-xl p-3 mb-3 space-y-2">
               {/* Topshiriq turi */}
               <div className="grid grid-cols-2 gap-1 bg-gray-200/70 p-1 rounded-lg">
                 {[
@@ -913,7 +902,7 @@ export default function TeacherDashboard() {
               <div>
                 <input type="text" value={assignTitle} onChange={e => setAssignTitle(e.target.value)}
                   placeholder="Topshiriq nomi (masalan: 5-bob, 3-mashq) *"
-                  className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 ${!assignTitle.trim() ? 'border-red-300 bg-red-50/30' : 'border-gray-200'}`} />
+                  className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 ${!assignTitle.trim() ? 'border-red-300 bg-red-50/30' : 'border-gray-200'}`} />
                 {!assignTitle.trim() && (
                   <p className="text-[10px] text-red-500 mt-0.5">Topshiriq nomi majburiy</p>
                 )}
@@ -921,7 +910,7 @@ export default function TeacherDashboard() {
               <textarea value={assignDesc} onChange={e => setAssignDesc(e.target.value)}
                 placeholder="Topshiriq matni (ixtiyoriy)"
                 rows={3}
-                className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 resize-none" />
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none" />
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-xs text-gray-500">Sinf</label>
@@ -955,7 +944,7 @@ export default function TeacherDashboard() {
                 <button onClick={() => { setShowNewAssignment(false); setAssignImage(null) }}
                   className="flex-1 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-100">Bekor</button>
                 <button onClick={handleCreateAssignment} disabled={assignSaving || !assignTitle.trim()}
-                  className="flex-1 py-2 rounded-lg bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 disabled:opacity-40 flex items-center justify-center gap-1">
+                  className="flex-1 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 disabled:opacity-40 flex items-center justify-center gap-1">
                   {assignSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Yuborish
                 </button>
               </div>
@@ -971,22 +960,22 @@ export default function TeacherDashboard() {
                   <p className="text-[11px] font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">{date}</p>
                   <div className="space-y-2">
                     {items.map(a => (
-                      <div key={a.id} className="flex items-start justify-between p-2.5 rounded-lg border border-gray-100 bg-gray-50 hover:bg-white transition">
+                      <div key={a.id} className="flex items-start justify-between p-2.5 rounded-xl glass-well hover:bg-white transition">
                         <button onClick={() => openAssignmentDetail(a)} className="flex-1 min-w-0 text-left">
                           <p className="text-sm font-medium text-gray-700 truncate">{a.title}</p>
                           {a.description && <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{a.description}</p>}
                           <p className="text-[10px] text-gray-400 mt-1 flex items-center gap-1.5 flex-wrap">
                             {a.lab_experiment && (
-                              <span className="bg-cyan-100 text-cyan-700 px-1.5 py-0.5 rounded font-medium">🧪 Laboratoriya</span>
+                              <span className="bg-primary-50 text-primary-700 px-1.5 py-0.5 rounded font-medium">🧪 Laboratoriya</span>
                             )}
                             <span>{joinParts([a.grade ? `${a.grade}-sinf` : '', displaySubject(a.subject)])}</span>
                           </p>
                         </button>
                         <div className="flex items-center gap-1 shrink-0">
-                          <button onClick={() => openAssignmentDetail(a)} className="p-1 text-primary-500 hover:bg-primary-50 rounded" title="Natijalarni ko'rish">
+                          <button onClick={() => openAssignmentDetail(a)} className="p-2 text-primary-500 hover:bg-primary-50 rounded-lg" title="Natijalarni ko'rish" aria-label="Natijalarni ko'rish">
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button onClick={() => handleDeleteAssignment(a.id)} className="p-1 text-gray-400 hover:text-red-500" title="O'chirish">
+                          <button onClick={() => handleDeleteAssignment(a.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-white rounded-lg" title="O'chirish" aria-label="O'chirish">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
@@ -1021,15 +1010,15 @@ export default function TeacherDashboard() {
           <div className="space-y-3">
             <h2 className="text-base font-semibold text-gray-800">O'quvchilar tahlili</h2>
             {riskData.green?.length > 0 && (
-              <div className="bg-success-50 rounded-xl p-4 border border-success-200">
+              <div className="bg-success-50/80 rounded-2xl p-4 border border-success-100 shadow-glass">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-3 h-3 bg-success-500 rounded-full" />
-                  <p className="text-sm font-semibold text-success-800">A'lochi ({riskData.green.length})</p>
+                  <p className="text-sm font-semibold text-success-600">A'lochi ({riskData.green.length})</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {riskData.green.map(s => (
                     <Link key={s.telegram_id} to={`/teacher/student/${s.telegram_id}`}
-                      className="bg-white px-3 py-1.5 rounded-lg text-xs hover:shadow transition">
+                      className="bg-white px-3 py-2 rounded-lg text-xs hover:shadow transition">
                       <span className="font-medium text-gray-700">{s.name}</span>
                       <span className="text-success-600 ml-1 font-bold">{s.avg_score}%</span>
                     </Link>
@@ -1038,15 +1027,15 @@ export default function TeacherDashboard() {
               </div>
             )}
             {riskData.yellow?.length > 0 && (
-              <div className="bg-accent-50 rounded-xl p-4 border border-accent-200">
+              <div className="bg-accent-50/80 rounded-2xl p-4 border border-accent-100 shadow-glass">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-3 h-3 bg-accent-500 rounded-full" />
-                  <p className="text-sm font-semibold text-accent-800">O'rtacha ({riskData.yellow.length})</p>
+                  <p className="text-sm font-semibold text-accent-600">O'rtacha ({riskData.yellow.length})</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {riskData.yellow.map(s => (
                     <Link key={s.telegram_id} to={`/teacher/student/${s.telegram_id}`}
-                      className="bg-white px-3 py-1.5 rounded-lg text-xs hover:shadow transition">
+                      className="bg-white px-3 py-2 rounded-lg text-xs hover:shadow transition">
                       <span className="font-medium text-gray-700">{s.name}</span>
                       <span className="text-accent-600 ml-1 font-bold">{s.avg_score}%</span>
                     </Link>
@@ -1055,17 +1044,17 @@ export default function TeacherDashboard() {
               </div>
             )}
             {riskData.red?.length > 0 && (
-              <div className="bg-danger-50 rounded-xl p-4 border border-danger-200">
+              <div className="bg-danger-50/80 rounded-2xl p-4 border border-danger-100 shadow-glass">
                 <div className="flex items-center gap-2 mb-2">
                   <div className="w-3 h-3 bg-danger-500 rounded-full" />
-                  <p className="text-sm font-semibold text-danger-800">Yordam kerak ({riskData.red.length})</p>
+                  <p className="text-sm font-semibold text-danger-600">Yordam kerak ({riskData.red.length})</p>
                 </div>
                 <div className="space-y-2">
                   {riskData.red.map(s => (
                     <Link key={s.telegram_id} to={`/teacher/student/${s.telegram_id}`}
-                      className="flex items-center justify-between bg-white px-3 py-2 rounded-lg hover:shadow transition">
+                      className="flex items-center justify-between bg-white px-3 py-2.5 rounded-lg hover:shadow transition">
                       <span className="text-sm font-medium text-gray-700">{s.name}</span>
-                      <span className="text-sm font-bold text-danger-500">{s.avg_score}%</span>
+                      <span className="text-sm font-bold text-danger-500 tabular-nums">{s.avg_score}%</span>
                     </Link>
                   ))}
                 </div>
@@ -1075,7 +1064,7 @@ export default function TeacherDashboard() {
         )}
 
         {/* O'quvchilar ro'yxati (faqat real) */}
-        <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+        <div className="glass-card rounded-xl p-4">
           <h2 className="text-base font-semibold text-gray-800 mb-3">O'quvchilar ({totalStudents})</h2>
           {students.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-4">Hali o'quvchi ro'yxatdan o'tmagan</p>
@@ -1083,7 +1072,7 @@ export default function TeacherDashboard() {
             <div className="space-y-2">
               {sortedStudents.map(s => (
                 <Link key={s.id} to={`/teacher/student/${s.telegram_id}`}
-                  className="flex items-center justify-between p-2.5 rounded-lg border border-gray-100 hover:bg-blue-50/30 transition block">
+                  className="flex items-center justify-between p-2.5 rounded-xl border border-gray-100 bg-white/60 hover:bg-blue-50/30 transition">
                   <div className="flex items-center gap-2">
                     <img src={s.gender === 'female' ? '/avatars/girl.jpg' : '/avatars/boy.jpg'}
                       alt="" className="w-8 h-8 rounded-full object-cover" />
@@ -1095,7 +1084,7 @@ export default function TeacherDashboard() {
                     </div>
                   </div>
                   <span className={`text-sm font-bold ${
-                    (s.avg_score || 0) >= 80 ? 'text-success-500' : (s.avg_score || 0) >= 60 ? 'text-accent-500' : 'text-danger-500'
+                    (s.avg_score || 0) >= 80 ? 'text-success-600' : (s.avg_score || 0) >= 60 ? 'text-accent-600' : 'text-danger-500'
                   }`}>{s.avg_score || 0}%</span>
                 </Link>
               ))}
@@ -1105,11 +1094,11 @@ export default function TeacherDashboard() {
 
         {/* Oxirgi tekshiruvlar */}
         {recentSubs.length > 0 && (
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+          <div className="glass-card rounded-xl p-4">
             <h2 className="text-base font-semibold text-gray-800 mb-3">Oxirgi tekshiruvlar</h2>
             <div className="space-y-2">
               {recentSubs.map(sub => (
-                <div key={sub.id} className="flex items-center justify-between py-2.5 border-b border-gray-50 last:border-0">
+                <div key={sub.id} className="flex items-center justify-between py-2.5 border-b border-gray-200/60 last:border-0">
                   <div className="flex items-center gap-2">
                     <img src={sub.student_gender === 'female' ? '/avatars/girl.jpg' : '/avatars/boy.jpg'}
                       alt="" className="w-7 h-7 rounded-full object-cover" />
@@ -1122,7 +1111,7 @@ export default function TeacherDashboard() {
                   </div>
                   <div className="text-right">
                     <span className={`text-base font-bold ${
-                      sub.score >= 80 ? 'text-success-500' : sub.score >= 60 ? 'text-accent-500' : 'text-danger-500'
+                      sub.score >= 80 ? 'text-success-600' : sub.score >= 60 ? 'text-accent-600' : 'text-danger-500'
                     }`}>{sub.score}%</span>
                     <p className="text-xs text-gray-400">{sub.correct_count}/{sub.total_problems}</p>
                   </div>
@@ -1134,7 +1123,7 @@ export default function TeacherDashboard() {
 
         {/* Mavzu xatolari */}
         {topicErrors.length > 0 && (
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+          <div className="glass-card rounded-xl p-4">
             <h2 className="text-base font-semibold text-gray-800 mb-3">Mavzu bo'yicha xatolar</h2>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={topicErrors} margin={{ top: 4, right: 4, left: -16, bottom: 4 }}>

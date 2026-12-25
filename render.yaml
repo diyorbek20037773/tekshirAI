@@ -1,0 +1,65 @@
+# TekshirAI — Render Blueprint (https://render.com/docs/blueprint-spec)
+# One Docker web service (FastAPI + Telegram bot polling + both SPAs) + one Render Postgres.
+# Owner guide (Uzbek): deploy/render/README.md. NEVER put real secret values in this file:
+# secrets are `sync: false` (typed in the Render Dashboard) or `generateValue: true`.
+
+services:
+  - type: web
+    name: tekshirai
+    runtime: docker
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    region: frankfurt            # closest Render region to Uzbekistan; can't change later
+    # Owner's choice: Free (0.1 CPU / 512 MB). It spins down after 15 min without inbound
+    # HTTP and takes ~1 min to wake, so the bot runs as a WEBHOOK (BOT_MODE below): a
+    # Telegram update is inbound HTTP and wakes the service. Paid alternative: 0.5c-512mb
+    # ($7/mo, never sleeps).
+    plan: free
+    numInstances: 1              # exactly one instance: the bot runs inside the app
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit    # each push to the linked branch deploys
+    domains:
+      - app.tekshirai.uz         # DNS: CNAME app -> <service>.onrender.com (see README)
+    envVars:
+      - key: DATABASE_URL        # backend/config.py rewrites postgresql:// -> +asyncpg
+        fromDatabase:
+          name: tekshirai-db
+          property: connectionString
+      - key: APP_ENV
+        value: production        # hides /docs; refuses to boot with a default SECRET_KEY
+      - key: SECRET_KEY          # JWT signing key, random 256-bit
+        generateValue: true
+      - key: GEMINI_API_KEYS     # comma-separated: key1,key2,key3
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: TELEGRAM_BOT_TOKEN  # only ONE place may run this token (no second poller)
+        sync: false
+      - key: BOT_MODE            # webhook -> https://<RENDER_EXTERNAL_URL>/api/telegram/webhook
+        value: webhook
+      - key: WEBAPP_URL          # Mini App URL in bot buttons, e.g. https://app.tekshirai.uz
+        sync: false
+      - key: ADMIN_PASSWORD      # /admin login, part 1
+        sync: false
+      - key: ADMIN_SECRET        # /admin login, part 2
+        sync: false
+      - key: WEBAUTHN_RP_ID
+        value: app.tekshirai.uz
+      - key: WEBAUTHN_RP_NAME
+        value: TekshirAI
+      - key: WEBAUTHN_ORIGIN
+        value: https://app.tekshirai.uz
+      - key: DEMO_MODE           # 1 = one-click demo login (hackathon); 0 for real schools
+        value: "1"
+
+databases:
+  - name: tekshirai-db
+    region: frankfurt            # same region -> private network connection string
+    # Owner's choice: Free. It EXPIRES 30 days after creation (14-day grace to upgrade,
+    # then Render deletes it with all data), 1 GB, no backups, one per workspace.
+    # Upgrade before day 30: 0.1c-256mb = $6/mo.
+    plan: free
+    postgresMajorVersion: "16"   # same major as the old VPS / local DB (pg_dump restore)
+    databaseName: tekshirai
+    user: tekshirai_user
+    ipAllowList: []              # private network only; open temporarily in the Dashboard for a restore

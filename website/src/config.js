@@ -2,9 +2,10 @@
 
 export const LINKS = {
   telegram: 'https://t.me/TekshirAI_uz_bot',
-  app: 'https://app.tekshirai.uz',
+  // Local run: VITE_APP_URL / VITE_DASHBOARD_URL override these (production keeps the defaults)
+  app: import.meta.env.VITE_APP_URL || 'https://app.tekshirai.uz',
   // Vazirlik geovizual dashboardi (namunaviy ma'lumotlar bilan)
-  dashboard: 'https://dashboard.tekshirai.uz',
+  dashboard: import.meta.env.VITE_DASHBOARD_URL || 'https://dashboard.tekshirai.uz',
   demoVideoId: 'W4SuE3XCEwM', // youtu.be/W4SuE3XCEwM
   email: 'diyorbek20037377@gmail.com',
 }
@@ -58,6 +59,35 @@ export const ACHIEVEMENTS = [
   },
 ]
 
+// Statistika — barcha raqamlar shu yerda. Faqat sanab tekshirilgan faktlar;
+// manba har bir qator izohida (asosiy repo: ../frontend, ../backend).
+export const STATS = {
+  // Pilot: Surxondaryo viloyati, Bandixon tumani. O'quvchilar soni — QAMROV (taxminiy
+  // hisob: maktablar × o'rtacha o'quvchi), faol foydalanuvchilar soni EMAS.
+  pilot: {
+    schools: 43,
+    studentsPerSchool: 300, // taxminiy o'rtacha → qamrov ≈ 43 × 300 = 12 900
+  },
+  // Yuklama sinovi (load test). verified: false bo'lsa sayt umuman ko'rsatmaydi —
+  // o'lchangan natija tayyor bo'lgach jamoa yetakchisi true qiladi.
+  loadTest: {
+    students: 10000,
+    verified: false,
+  },
+  subjects: 13, // frontend/src/data/gradeSubjects.js — 1–11 sinflardagi turli fanlar
+  grades: 11, // 1–11 sinf (gradeSubjects.js kalitlari)
+  roles: 5, // student, teacher, parent, director, admin (DB CHECK constraint)
+  lessonSubjects3d: 4, // lesson_seed.py SUBJECTS: biologiya, kimyo, fizika, astronomiya
+  lessonModels3d: 9, // lesson_seed.py / lessonsData.js — 9 ta mavzu, har biri bitta .glb
+  labExperiments: 6, // frontend/src/lab/engine/experiments.js — 4 kimyo + 2 fizika (+ erkin rejim)
+  levels: 7, // backend/services/gamification.py LEVELS
+  badges: 8, // backend/services/gamification.py BADGES
+  regions: 14, // backend/api/geo.py VILOYATLAR
+  districts: 203, // backend/data/uz-tumanlar.geojson — features soni
+  quizSubjects: 5, // backend/services/quiz_bank.py QUIZ_SUBJECTS ("Xatodan xotiraga")
+  hackathonPlace: 1, // ACHIEVEMENTS.aiHackathon — hududiy bosqich, 1-o'rin
+}
+
 export const TECH = [
   'FastAPI',
   'React 18',
@@ -71,7 +101,8 @@ export const TECH = [
   'Tailwind CSS',
 ]
 
-// Fan kartalar (Imkoniyatlar bo'limida rang aksentlari uchun)
+// Fan kartalar (Imkoniyatlar bo'limida rang aksentlari uchun).
+// Qolgan fanlar "+N" bilan ko'rsatiladi: N = STATS.subjects - SUBJECT_CHIPS.length
 export const SUBJECT_CHIPS = [
   { label: 'Matematika', emoji: '📐', color: 'primary' },
   { label: 'Fizika', emoji: '⚛️', color: 'accent' },

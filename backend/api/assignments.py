@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, 
 from pydantic import BaseModel
 from sqlalchemy import select, desc, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 from typing import Optional
 
 from backend.database import get_db
@@ -233,7 +234,10 @@ async def get_assignment_submissions(
 
     # Shu topshiriqqa tegishli barcha submissionlar
     s_res = await db.execute(
-        select(Submission).where(Submission.assignment_id == aid).order_by(desc(Submission.created_at))
+        select(Submission)
+        .options(defer(Submission.image_url))  # the list never returns the image
+        .where(Submission.assignment_id == aid)
+        .order_by(desc(Submission.created_at))
     )
     all_subs = s_res.scalars().all()
 

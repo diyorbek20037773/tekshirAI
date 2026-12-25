@@ -13,7 +13,7 @@ function StatCard({ icon: Icon, title, value, color, subtitle }) {
   }
 
   return (
-    <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+    <div className="glass-card rounded-xl p-6">
       <div className="flex items-center gap-4">
         <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${colorClasses[color]}`}>
           <Icon className="w-6 h-6" />
@@ -101,7 +101,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Mavzu bo'yicha xatolar chart */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+        <div className="glass-card rounded-xl p-6">
           <h2 className="text-lg font-semibold text-gray-800 mb-4">Mavzu bo'yicha xatolar</h2>
           {topicErrors.length > 0 ? (
             <ResponsiveContainer width="100%" height={300}>
@@ -121,7 +121,7 @@ export default function Dashboard() {
         </div>
 
         {/* Oxirgi submissionlar */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+        <div className="glass-card rounded-xl p-6">
           <h2 className="text-lg font-semibold text-gray-800 mb-4">Oxirgi tekshiruvlar</h2>
           <div className="overflow-y-auto max-h-[300px] space-y-3">
             {recent.length > 0 ? (
@@ -140,7 +140,7 @@ export default function Dashboard() {
                   </div>
                   <div className="text-right">
                     <span className={`text-lg font-bold ${
-                      sub.score >= 70 ? 'text-success-500' : sub.score >= 50 ? 'text-accent-500' : 'text-danger-500'
+                      sub.score >= 70 ? 'text-success-600' : sub.score >= 50 ? 'text-accent-600' : 'text-danger-500'
                     }`}>
                       {sub.score?.toFixed(0) || 0}%
                     </span>

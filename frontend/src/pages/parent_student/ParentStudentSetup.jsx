@@ -128,7 +128,7 @@ export default function ParentStudentSetup() {
   const isReady = firstName.trim() && grade && selectedMaktab
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="min-h-screen app-bg p-4">
       <div className="max-w-md mx-auto">
         <button onClick={() => { localStorage.removeItem('userRole'); navigate('/') }}
           className="flex items-center gap-2 text-gray-500 mb-4 hover:text-gray-700">

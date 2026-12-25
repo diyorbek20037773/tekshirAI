@@ -1,167 +1,153 @@
 import { useState, useMemo } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, AlertTriangle, Trophy, Table2 } from 'lucide-react';
 import TopBar from '../components/layout/TopBar';
-import KPIBar from '../components/shared/KPIBar';
-import QualityBadge from '../components/shared/QualityBadge';
+import { PageBody, Card, MeterBar } from '../components/shared/Glass';
+import { LevelTag, RiskDot } from '../components/shared/RiskTag';
 import { generateViloyatStats } from '../data';
+import { useRiskIndex } from '../data/useRiskIndex';
+import { RISK_META } from '../utils/risk';
+import { formatNumber, shortViloyat } from '../utils/format';
 import { interpolateColor } from '../utils/colors';
-import { formatNumber } from '../utils/format';
-import { Trophy, AlertTriangle, ArrowUpDown } from 'lucide-react';
+import type { ViloyatTalimStats } from '../types';
 
-type SortKey = 'ortacha_ball' | 'davomat_foizi' | 'maktablar_soni' | 'oquvchilar_soni' | 'ai_tekshiruvlar';
+type SortKey = 'xavf' | 'ortacha_ball' | 'davomat_foizi' | 'maktablar_soni' | 'oquvchilar_soni' | 'ai_tekshiruvlar';
 
-const MEDAL = ['text-yellow-500', 'text-slate-400', 'text-amber-600'];
+function SortHeader({ label, field, sortKey, asc, onSort }: {
+  label: string; field: SortKey; sortKey: SortKey; asc: boolean; onSort: (k: SortKey) => void;
+}) {
+  const active = sortKey === field;
+  const Icon = !active ? ArrowUpDown : asc ? ArrowUp : ArrowDown;
+  return (
+    <th scope="col" aria-sort={active ? (asc ? 'ascending' : 'descending') : 'none'} className="px-3 py-2.5 text-left">
+      <button type="button" onClick={() => onSort(field)}
+        className={`flex items-center gap-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${active ? 'text-[#1D4ED8]' : 'text-slate-500 hover:text-slate-800'}`}>
+        {label}
+        <Icon size={11} className={active ? 'text-[#2563EB]' : 'text-slate-300'} />
+      </button>
+    </th>
+  );
+}
 
 export default function ReytingPage() {
   const viloyatlar = useMemo(() => generateViloyatStats(), []);
-  const [sortKey, setSortKey] = useState<SortKey>('ortacha_ball');
+  const risk = useRiskIndex();
+  const [sortKey, setSortKey] = useState<SortKey>('xavf');
   const [sortAsc, setSortAsc] = useState(false);
 
+  const riskOf = (v: ViloyatTalimStats) => risk?.byViloyat.get(v.nom) ?? null;
+
   const sorted = useMemo(() => {
-    return [...viloyatlar].sort((a, b) => {
-      const diff = (a[sortKey] as number) - (b[sortKey] as number);
-      return sortAsc ? diff : -diff;
-    });
-  }, [viloyatlar, sortKey, sortAsc]);
+    const val = (v: ViloyatTalimStats): number =>
+      sortKey === 'xavf' ? (risk?.byViloyat.get(v.nom)?.score ?? 0) : v[sortKey];
+    return [...viloyatlar].sort((a, b) => (sortAsc ? val(a) - val(b) : val(b) - val(a)));
+  }, [viloyatlar, sortKey, sortAsc, risk]);
 
   const top5 = useMemo(() => [...viloyatlar].sort((a, b) => b.ortacha_ball - a.ortacha_ball).slice(0, 5), [viloyatlar]);
-  const worst = useMemo(() => [...viloyatlar].sort((a, b) => a.ortacha_ball - b.ortacha_ball).slice(0, 3), [viloyatlar]);
+  // "Needs attention" = regions whose risk level is red, highest score first.
+  const attention = risk ? risk.viloyatlar.filter(v => v.level === 'korish') : [];
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) setSortAsc(!sortAsc);
     else { setSortKey(key); setSortAsc(false); }
   };
 
-  const SortHeader = ({ label, field }: { label: string; field: SortKey }) => (
-    <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wider cursor-pointer hover:text-blue-600 select-none whitespace-nowrap"
-        onClick={() => handleSort(field)}>
-      <span className="flex items-center gap-1">
-        {label}
-        <ArrowUpDown size={10} className={sortKey === field ? 'text-blue-600' : 'text-slate-300'} />
-      </span>
-    </th>
-  );
-
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <TopBar title="Reyting" subtitle="Viloyatlar bo'yicha ta'lim sifati" />
-      <KPIBar />
 
-      <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
-        {/* Top 5 & Worst */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-          {/* TOP 5 */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <div className="flex items-center gap-2 mb-4">
-              <Trophy size={18} className="text-yellow-500" />
-              <h3 className="text-sm font-bold text-slate-700">TOP 5 eng yaxshi viloyatlar</h3>
-            </div>
-            <div className="space-y-3">
+      <PageBody>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+          <Card title="E'tiborga muhtoj viloyatlar" subtitle="Xavf bali 40 va undan yuqori" icon={AlertTriangle} iconColor="#ef4444">
+            {!risk ? (
+              <p className="text-xs text-slate-500 py-2">Xavf bali hisoblanmoqda...</p>
+            ) : attention.length === 0 ? (
+              <p className="text-xs text-slate-500 py-2">Hozircha ko'rish kerak bo'lgan viloyat yo'q.</p>
+            ) : (
+              <ul className="divide-y divide-slate-200/60">
+                {attention.map(r => {
+                  const v = viloyatlar.find(x => x.nom === r.name);
+                  return (
+                    <li key={r.name} className="py-3 first:pt-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-slate-900 flex-1 truncate">{shortViloyat(r.name)}</p>
+                        <LevelTag level={r.level} score={r.score} />
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {formatNumber(r.counts.korish)} ta maktab ko'rish kerak
+                        {v && <> · ball {v.ortacha_ball}% · davomat {v.davomat_foizi}%</>}
+                      </p>
+                      {v && v.eng_zaif_mavzular.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <span className="text-[11px] text-slate-500 self-center">{v.eng_zaif_fan}:</span>
+                          {v.eng_zaif_mavzular.map(m => <span key={m} className="tag">{m}</span>)}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
+          <Card title="Eng yuqori natija" subtitle="O'rtacha ball bo'yicha 5 ta viloyat" icon={Trophy} iconColor="#eab308">
+            <ol className="space-y-3">
               {top5.map((v, i) => (
-                <div key={v.kod} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
-                  <span className={`text-2xl font-black w-8 text-center ${i < 3 ? MEDAL[i] : 'text-slate-300'}`}>
-                    {i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-slate-700 truncate">
-                      {v.nom.replace(' viloyati', '').replace(' shahar', '').replace(' Respublikasi', '')}
-                    </p>
-                    <div className="flex gap-3 mt-0.5">
-                      <span className="text-[10px] text-slate-400">{formatNumber(v.maktablar_soni)} maktab</span>
-                      <span className="text-[10px] text-blue-500">Davomat: {v.davomat_foizi}%</span>
-                    </div>
+                <li key={v.kod}>
+                  <div className="flex items-baseline gap-2">
+                    <span className="w-4 text-right text-[11px] text-slate-400 tabular-nums">{i + 1}</span>
+                    <span className="text-sm text-slate-800 flex-1 truncate">{shortViloyat(v.nom)}</span>
+                    <span className="text-xs text-slate-500">{formatNumber(v.maktablar_soni)} maktab</span>
+                    <span className="w-10 text-right text-sm font-semibold tabular-nums" style={{ color: interpolateColor(v.ortacha_ball, 100) }}>{v.ortacha_ball}%</span>
                   </div>
-                  <div className="text-right">
-                    <p className="text-lg font-black" style={{ color: interpolateColor(v.ortacha_ball, 100) }}>
-                      {v.ortacha_ball}%
-                    </p>
-                    <QualityBadge sifat={v.sifat_darajasi} />
-                  </div>
-                </div>
+                  <div className="ml-6 mt-1.5"><MeterBar value={v.ortacha_ball} color={interpolateColor(v.ortacha_ball, 100)} /></div>
+                </li>
               ))}
-            </div>
-          </div>
-
-          {/* WORST */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
-            <div className="flex items-center gap-2 mb-4">
-              <AlertTriangle size={18} className="text-red-500" />
-              <h3 className="text-sm font-bold text-slate-700">E'tiborga muhtoj viloyatlar</h3>
-            </div>
-            <div className="space-y-3">
-              {worst.map((v) => (
-                <div key={v.kod} className="p-3 bg-red-50/50 rounded-xl border border-red-100/50">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-bold text-slate-700">
-                      {v.nom.replace(' viloyati', '').replace(' shahar', '').replace(' Respublikasi', '')}
-                    </p>
-                    <p className="text-lg font-black text-red-500">{v.ortacha_ball}%</p>
-                  </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-2">
-                    <div className="h-full rounded-full" style={{ width: v.ortacha_ball + '%', backgroundColor: interpolateColor(v.ortacha_ball, 100) }} />
-                  </div>
-                  <div className="flex gap-3 text-[10px]">
-                    <span className="text-slate-400">Davomat: {v.davomat_foizi}%</span>
-                    <span className="text-slate-400">Maktablar: {formatNumber(v.maktablar_soni)}</span>
-                    <span className="text-red-400">Zaif fan: {v.eng_zaif_fan}</span>
-                  </div>
-                  {v.eng_zaif_mavzular.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-1.5">
-                      {v.eng_zaif_mavzular.map(m => (
-                        <span key={m} className="px-1.5 py-0.5 bg-red-100 text-red-600 text-[9px] font-medium rounded">{m}</span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+            </ol>
+          </Card>
         </div>
 
-        {/* Full Table */}
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100">
-            <h3 className="text-sm font-bold text-slate-700">Barcha viloyatlar</h3>
-          </div>
+        <Card title="Barcha viloyatlar" subtitle="Ustun nomini bosib saralang" icon={Table2} iconColor="#3b82f6" flush>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px]">
-              <thead className="bg-slate-50">
-                <tr>
-                  <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase w-6 sm:w-8">#</th>
-                  <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase">Viloyat</th>
-                  <SortHeader label="Maktab" field="maktablar_soni" />
-                  <SortHeader label="O'quvchi" field="oquvchilar_soni" />
-                  <SortHeader label="Ball" field="ortacha_ball" />
-                  <SortHeader label="Dav." field="davomat_foizi" />
-                  <SortHeader label="AI" field="ai_tekshiruvlar" />
-                  <th className="px-2 py-2 sm:px-3 sm:py-3 text-left text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase">Sifat</th>
+            <table className="w-full min-w-[640px]">
+              <thead>
+                <tr className="border-b border-slate-200/60">
+                  <th scope="col" className="px-3 py-2.5 text-left text-[11px] font-medium text-slate-500 w-8">#</th>
+                  <th scope="col" className="px-3 py-2.5 text-left text-[11px] font-medium text-slate-500">Viloyat</th>
+                  <SortHeader label="Xavf" field="xavf" sortKey={sortKey} asc={sortAsc} onSort={handleSort} />
+                  <SortHeader label="Ball" field="ortacha_ball" sortKey={sortKey} asc={sortAsc} onSort={handleSort} />
+                  <SortHeader label="Davomat" field="davomat_foizi" sortKey={sortKey} asc={sortAsc} onSort={handleSort} />
+                  <SortHeader label="Maktab" field="maktablar_soni" sortKey={sortKey} asc={sortAsc} onSort={handleSort} />
+                  <SortHeader label="O'quvchi" field="oquvchilar_soni" sortKey={sortKey} asc={sortAsc} onSort={handleSort} />
+                  <SortHeader label="AI tekshiruv" field="ai_tekshiruvlar" sortKey={sortKey} asc={sortAsc} onSort={handleSort} />
                 </tr>
               </thead>
               <tbody>
-                {sorted.map((v, i) => (
-                  <tr key={v.kod} className="border-t border-slate-50 hover:bg-slate-50/50 transition-colors">
-                    <td className="px-2 py-2 sm:px-3 sm:py-3 text-xs font-bold text-slate-300">{i + 1}</td>
-                    <td className="px-2 py-2 sm:px-3 sm:py-3">
-                      <p className="text-xs sm:text-sm font-medium text-slate-700 whitespace-nowrap">
-                        {v.nom.replace(' viloyati', '').replace(' shahar', '').replace(' Respublikasi', '')}
-                      </p>
-                    </td>
-                    <td className="px-2 py-2 sm:px-3 sm:py-3 text-xs sm:text-sm text-slate-600">{formatNumber(v.maktablar_soni)}</td>
-                    <td className="px-2 py-2 sm:px-3 sm:py-3 text-xs sm:text-sm text-slate-600">{formatNumber(v.oquvchilar_soni)}</td>
-                    <td className="px-2 py-2 sm:px-3 sm:py-3">
-                      <span className="text-xs sm:text-sm font-bold" style={{ color: interpolateColor(v.ortacha_ball, 100) }}>
-                        {v.ortacha_ball}%
-                      </span>
-                    </td>
-                    <td className="px-2 py-2 sm:px-3 sm:py-3 text-xs sm:text-sm text-slate-600">{v.davomat_foizi}%</td>
-                    <td className="px-2 py-2 sm:px-3 sm:py-3 text-xs sm:text-sm text-slate-600">{formatNumber(v.ai_tekshiruvlar)}</td>
-                    <td className="px-2 py-2 sm:px-3 sm:py-3"><QualityBadge sifat={v.sifat_darajasi} /></td>
-                  </tr>
-                ))}
+                {sorted.map((v, i) => {
+                  const r = riskOf(v);
+                  return (
+                    <tr key={v.kod} className="border-t border-slate-200/50 hover:bg-white/50 transition-colors">
+                      <td className="px-3 py-2.5 text-xs text-slate-400 tabular-nums">{i + 1}</td>
+                      <td className="px-3 py-2.5 text-sm text-slate-800 whitespace-nowrap">{shortViloyat(v.nom)}</td>
+                      <td className="px-3 py-2.5">
+                        {r ? (
+                          <span className="flex items-center gap-1.5 text-sm text-slate-800 tabular-nums" title={`${r.score} — ${RISK_META[r.level].label}`}>
+                            <RiskDot level={r.level} size={9} />{r.score}
+                          </span>
+                        ) : <span className="text-slate-400">—</span>}
+                      </td>
+                      <td className="px-3 py-2.5 text-sm font-semibold tabular-nums" style={{ color: interpolateColor(v.ortacha_ball, 100) }}>{v.ortacha_ball}%</td>
+                      <td className="px-3 py-2.5 text-sm text-slate-600 tabular-nums">{v.davomat_foizi}%</td>
+                      <td className="px-3 py-2.5 text-sm text-slate-600 tabular-nums">{formatNumber(v.maktablar_soni)}</td>
+                      <td className="px-3 py-2.5 text-sm text-slate-600 tabular-nums">{formatNumber(v.oquvchilar_soni)}</td>
+                      <td className="px-3 py-2.5 text-sm text-slate-600 tabular-nums">{formatNumber(v.ai_tekshiruvlar)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-        </div>
-      </div>
+        </Card>
+      </PageBody>
     </div>
   );
 }

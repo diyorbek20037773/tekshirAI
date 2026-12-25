@@ -120,7 +120,7 @@ export default function ParentSetup() {
   const isReady = firstName.trim() && selectedMaktab
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="min-h-screen app-bg p-4">
       <div className="max-w-md mx-auto">
         <button onClick={() => { localStorage.removeItem('userRole'); navigate('/') }}
           className="flex items-center gap-2 text-gray-500 mb-4 hover:text-gray-700">
@@ -202,7 +202,7 @@ export default function ParentSetup() {
                   <div key={index} className="inline-flex items-center gap-1.5 bg-accent-50 border border-accent-200 rounded-full px-3 py-1.5">
                     <span className="text-xs font-medium text-accent-700">{index + 1}-farzand: {child.grade}-sinf {child.classLetter}</span>
                     {children.length > 1 && (
-                      <button onClick={() => removeChild(index)} className="text-accent-400 hover:text-danger-500">
+                      <button onClick={() => removeChild(index)} className="text-accent-400 hover:text-danger-600">
                         <X className="w-3.5 h-3.5" />
                       </button>
                     )}

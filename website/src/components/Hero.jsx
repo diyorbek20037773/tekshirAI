@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import { Send, Globe, Sparkles, ArrowDown } from 'lucide-react'
-import { LINKS } from '../config'
+import { LINKS, STATS } from '../config'
 
 const container = {
   hidden: {},
@@ -15,9 +15,9 @@ const item = {
 export default function Hero() {
   const { t } = useTranslation()
   const stats = [
-    { v: '14', l: t('hero.stat1') },
-    { v: '1–11', l: t('hero.stat2') },
-    { v: '203', l: t('hero.stat3') },
+    { v: String(STATS.subjects), l: t('hero.stat1') },
+    { v: `1–${STATS.grades}`, l: t('hero.stat2') },
+    { v: String(STATS.pilot.schools), l: t('hero.stat3') }, // Bandixon pilot (was 203 districts of GPS coverage)
   ]
 
   return (
@@ -66,11 +66,11 @@ export default function Hero() {
           </motion.div>
 
           {/* mini stats */}
-          <motion.div variants={item} className="mt-12 flex items-center justify-center gap-8 lg:justify-start">
+          <motion.div variants={item} className="mt-12 flex items-start justify-center gap-5 sm:gap-8 lg:justify-start">
             {stats.map((s) => (
-              <div key={s.l} className="text-center lg:text-left">
+              <div key={s.l} className="max-w-[9rem] text-center sm:max-w-none lg:text-left">
                 <div className="text-2xl font-extrabold text-gray-900 dark:text-white sm:text-3xl">{s.v}</div>
-                <div className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{s.l}</div>
+                <div className="text-xs font-medium uppercase leading-snug tracking-wide text-gray-500 dark:text-gray-400">{s.l}</div>
               </div>
             ))}
           </motion.div>

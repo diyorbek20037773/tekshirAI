@@ -68,7 +68,7 @@ export default function AiChat({ telegramId, submissionId, problemNumber, topic,
   }, [seedMessage])
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div className="glass-card rounded-2xl overflow-hidden">
       {/* Header */}
       <div className="bg-primary-500 px-4 py-3 flex items-center gap-2">
         <MessageCircle className="w-5 h-5 text-white" />
@@ -76,7 +76,7 @@ export default function AiChat({ telegramId, submissionId, problemNumber, topic,
       </div>
 
       {/* Xabarlar */}
-      <div className="h-72 overflow-y-auto p-3 space-y-3 bg-gray-50">
+      <div className="h-72 overflow-y-auto p-3 space-y-3 bg-gray-50/50">
         {messages.length === 0 && (
           <div className="text-center py-8">
             <div className="text-4xl mb-2">🤖</div>
@@ -102,7 +102,7 @@ export default function AiChat({ telegramId, submissionId, problemNumber, topic,
 
         {loading && (
           <div className="flex justify-start">
-            <div className="bg-white border border-gray-200 px-4 py-3 rounded-2xl rounded-bl-md shadow-sm flex items-center gap-2">
+            <div className="glass-card px-4 py-3 rounded-2xl rounded-bl-md flex items-center gap-2">
               <Loader2 className="w-4 h-4 text-primary-500 animate-spin" />
               <span className="text-xs text-gray-400">Javob tayyorlanmoqda...</span>
             </div>
@@ -112,17 +112,17 @@ export default function AiChat({ telegramId, submissionId, problemNumber, topic,
       </div>
 
       {/* Tezkor tugmalar */}
-      <div className="px-3 py-2 flex gap-1.5 overflow-x-auto border-t border-gray-100 bg-white">
+      <div className="px-3 py-2 flex gap-1.5 overflow-x-auto border-t border-gray-200/70 bg-white/50">
         {suggestions.map((s, i) => (
           <button key={i} onClick={() => sendMessage(s)} disabled={loading}
-            className="flex-shrink-0 px-3 py-1.5 bg-primary-50 text-primary-600 rounded-full text-xs font-medium hover:bg-primary-100 active:bg-primary-200 transition disabled:opacity-50 whitespace-nowrap">
+            className="flex-shrink-0 px-3 min-h-[36px] bg-primary-50 text-primary-600 rounded-full text-xs font-medium hover:bg-primary-100 active:bg-primary-200 transition disabled:opacity-50 whitespace-nowrap">
             {s}
           </button>
         ))}
       </div>
 
       {/* Input — Telegram Mini App uchun optimallashtirilgan */}
-      <div className="flex gap-2 p-3 border-t border-gray-100 bg-white">
+      <div className="flex gap-2 p-3 border-t border-gray-200/70 bg-white/50">
         <input
           type="text"
           inputMode="text"
@@ -134,14 +134,14 @@ export default function AiChat({ telegramId, submissionId, problemNumber, topic,
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(input) }}}
           placeholder="Savolingizni yozing..."
           disabled={loading}
-          className="flex-1 px-4 py-3 bg-gray-100 border-0 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none disabled:opacity-50 appearance-none"
+          className="flex-1 px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-primary-500 outline-none disabled:opacity-50 appearance-none"
           style={{ fontSize: '16px' }}
         />
         <button
           type="button"
           onClick={() => sendMessage(input)}
           disabled={!input.trim() || loading}
-          className="px-4 bg-primary-500 text-white rounded-xl hover:bg-primary-600 active:bg-primary-700 transition disabled:opacity-40 flex-shrink-0">
+          className="px-4 bg-primary-500 text-white rounded-xl hover:bg-primary-600 active:bg-primary-700 transition disabled:opacity-40 flex-shrink-0 min-w-[48px] flex items-center justify-center" aria-label="Yuborish">
           <Send className="w-4 h-4" />
         </button>
       </div>

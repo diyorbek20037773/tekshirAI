@@ -2,8 +2,188 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Minimal "glass" UI. Colours are the app's original palette (tailwind.config.js);
+ * only the surfaces change: white glass cards and bars on a soft neutral background.
+ *  - Primary buttons: original blue #2563eb with white text.
+ *  - Blur only on nav bars, cards and sheets; solid fallback when unsupported
+ *    or when the user asks for reduced transparency.
+ */
+:root {
+  --primary: #2563eb;       /* primary-600, white text on it ~5.2:1 */
+  --primary-hover: #1d4ed8; /* primary-700 */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.8);
+  --glass-shadow: 0 10px 30px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06);
+  --page-bg:
+    radial-gradient(1200px 600px at 10% -10%, rgba(148, 163, 184, 0.25), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgba(148, 163, 184, 0.22), transparent 60%),
+    #eef1f5;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #0f172a;
+  background: var(--page-bg);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 3px; }
+
+@layer components {
+  /* ── Page background ── */
+  .app-bg { background: var(--page-bg); }
+
+  /* ── Glass surfaces ── */
+  /* Nav bars, sticky headers, sheets — strongest blur, content scrolls under them */
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  .glass-strong {
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  /* Page header bar: glass with only a bottom hairline */
+  .glass-nav {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+  }
+  /* Content cards: light blur (cheap), white hairline, soft shadow */
+  .glass-card {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  /* Inset well inside a card (no blur) */
+  .glass-well {
+    background: rgba(241, 245, 249, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+  }
+
+  /* ── Buttons ── */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 600;
+    transition: background-color 150ms ease, transform 150ms ease;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #0f172a;
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .btn-secondary:hover { background: #fff; border-color: rgba(100, 116, 139, 0.5); }
+  .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    color: #64748b;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.8); color: #0f172a; }
+
+  /* ── Neutral chip / tag ── */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(100, 116, 139, 0.10);
+    border: 1px solid rgba(100, 116, 139, 0.18);
+    font-size: 11px;
+    line-height: 16px;
+    color: #334155;
+    white-space: nowrap;
+  }
+
+  /* ── Risk dot (original success / accent / danger shades) ── */
+  .risk-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+  }
+  .risk-red { background: #ef4444; }
+  .risk-yellow { background: #f59e0b; }
+  .risk-green { background: #10b981; }
+
+  /* Segmented tabs */
+  .segmented {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    background: rgba(100, 116, 139, 0.10);
+  }
+}
+
+/* No backdrop-filter → solid surfaces */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .glass-nav, .glass-card { background: rgba(255, 255, 255, 0.94); }
+  .glass-strong { background: #fff; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .glass-nav, .glass-card, .glass-strong {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ── Focus ── */
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 /* Wheel Picker */
@@ -18,4 +198,14 @@ body {
 }
 .wheel-picker-item {
   scroll-snap-align: center;
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

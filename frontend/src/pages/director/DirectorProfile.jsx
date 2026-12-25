@@ -11,14 +11,14 @@ export default function DirectorProfile() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="min-h-screen app-bg p-4">
       <div className="max-w-md mx-auto">
         <button onClick={() => navigate('/director')}
           className="flex items-center gap-2 text-gray-500 mb-4 hover:text-gray-700">
           <ArrowLeft className="w-5 h-5" /> Bosh sahifa
         </button>
 
-        <div className="bg-white rounded-2xl p-6 shadow-sm text-center">
+        <div className="glass-card rounded-2xl p-6 text-center">
           <div className="w-20 h-20 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-3">
             <span className="text-3xl">🏫</span>
           </div>

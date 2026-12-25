@@ -1,489 +1,279 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import type { MapLevel, TileLayerType, ViloyatCollection, TumanCollection, MapMetricType, MaktabData } from '../../types';
-import { VILOYAT_NAME_TO_KOD, MAP_METRIC_LABELS } from '../../types';
+import type { MapLevel, ViloyatCollection, TumanCollection, MaktabData } from '../../types';
+import { VILOYAT_NAME_TO_KOD } from '../../types';
 import { fetchViloyatlarGeoJSON, fetchTumanlarGeoJSON } from '../../api/viloyatlar';
-import { generateViloyatStats, generateTumanStats, generateMaktablar } from '../../data';
+import { buildRiskIndex, type SchoolRisk } from '../../data/riskIndex';
+import type { RiskLevel } from '../../utils/risk';
+import { useMediaQuery, usePrefersReducedMotion } from '../../hooks/useMediaQuery';
 import ChoroplethViloyatLayer from './ChoroplethViloyatLayer';
 import ChoroplethTumanLayer from './ChoroplethTumanLayer';
 import MaktablarLayer from './MaktablarLayer';
-import TalimRegionPanel from './TalimRegionPanel';
 import MapLegend from './MapLegend';
-import { Search, ChevronLeft, Navigation, Map as MapIcon, Globe, Satellite } from 'lucide-react';
-import { interpolateColor } from '../../utils/colors';
-import { formatNumber } from '../../utils/format';
+import { PanelHeader, SchoolDetail, RiskQueue, FormulaNote, type Crumb, type QueueTab, type SearchItem } from './RiskPanel';
+import { shortTuman, shortViloyat } from './riskStyle';
+import { Layers } from 'lucide-react';
 
-const UZ_CENTER: [number, number] = [41.3, 64.5];
-const UZ_ZOOM = 6;
-const UZ_BOUNDS: L.LatLngBoundsExpression = [[37.0, 55.9], [45.6, 73.2]];
+const UZ_FALLBACK = L.latLngBounds([37.1, 55.9], [45.6, 73.2]);
+// Much wider than the country: the view shifts beside the floating panel, and on a
+// tall phone screen a low zoom must still fit inside these bounds.
+const MAX_BOUNDS = L.latLngBounds([20, 40], [58, 90]);
 
-const TILE_URLS: Record<TileLayerType, { url: string; attribution: string }> = {
-  map: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OSM' },
+const TILES = {
+  map: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap' },
   satellite: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: '&copy; Esri' },
-  hybrid: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: '&copy; Esri' },
-};
+} as const;
+type TileKey = keyof typeof TILES;
 
-function MapController({ target }: { target: { center: [number, number]; zoom: number; bounds?: L.LatLngBounds } | null }) {
+const DESKTOP_PANEL_W = 380;
+const SHEET_PEEK = 0.42;   // mobile bottom sheet height, share of viewport
+const SHEET_FULL = 0.8;
+
+interface Target { bounds?: L.LatLngBounds; center?: [number, number]; zoom?: number; seq: number }
+
+function MapController({ target, desktop, reduced }: { target: Target | null; desktop: boolean; reduced: boolean }) {
   const map = useMap();
   useEffect(() => {
     if (!target) return;
-    if (target.bounds) map.flyToBounds(target.bounds, { padding: [30, 30], maxZoom: target.zoom, duration: 0.8 });
-    else map.flyTo(target.center, target.zoom, { duration: 0.8 });
-  }, [target, map]);
+    // Keep the area clear of the floating panel (left on desktop, bottom sheet on mobile).
+    const padTL: L.PointExpression = desktop ? [DESKTOP_PANEL_W + 40, 24] : [16, 56];
+    const padBR: L.PointExpression = desktop ? [24, 64] : [16, Math.round(window.innerHeight * SHEET_PEEK) + 16];
+    if (target.bounds) {
+      const opts = { paddingTopLeft: padTL, paddingBottomRight: padBR, maxZoom: target.zoom ?? 12 };
+      if (reduced) map.fitBounds(target.bounds, { ...opts, animate: false });
+      else map.flyToBounds(target.bounds, { ...opts, duration: 0.6 });
+    } else if (target.center) {
+      // Offset the point so it lands in the visible part of the map.
+      const zoom = target.zoom ?? 14;
+      const px = map.project(target.center, zoom);
+      const shift = desktop ? L.point(-(DESKTOP_PANEL_W + 16) / 2, 0) : L.point(0, Math.round(window.innerHeight * SHEET_PEEK) / 2);
+      const center = map.unproject(px.add(shift), zoom);
+      if (reduced) map.setView(center, zoom, { animate: false });
+      else map.flyTo(center, zoom, { duration: 0.6 });
+    }
+  }, [target, map, desktop, reduced]);
   return null;
 }
 
 export default function TalimMap() {
   const [viloyatlarGeo, setViloyatlarGeo] = useState<ViloyatCollection | null>(null);
   const [tumanlarGeo, setTumanlarGeo] = useState<TumanCollection | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const [level, setLevel] = useState<MapLevel>('country');
   const [selectedViloyat, setSelectedViloyat] = useState<string | null>(null);
-  const [selectedViloyatKod, setSelectedViloyatKod] = useState<string | null>(null);
   const [selectedTuman, setSelectedTuman] = useState<string | null>(null);
   const [selectedMaktab, setSelectedMaktab] = useState<MaktabData | null>(null);
 
-  const [tileLayer, setTileLayer] = useState<TileLayerType>('map');
-  const [mapTarget, setMapTarget] = useState<{ center: [number, number]; zoom: number; bounds?: L.LatLngBounds } | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const [metric, setMetric] = useState<MapMetricType>('ortacha_ball');
-  const [showPanel, setShowPanel] = useState(true);
+  const [tile, setTile] = useState<TileKey>('map');
+  const [target, setTarget] = useState<Target | null>(null);
+  const [tab, setTab] = useState<QueueTab>('hudud');
+  const [filter, setFilter] = useState<RiskLevel | null>(null);
+  const [hoverKey, setHoverKey] = useState<string | number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showSearch, setShowSearch] = useState(false);
+  const [sheetFull, setSheetFull] = useState(false);
+
+  const desktop = useMediaQuery('(min-width: 768px)');
+  const reduced = usePrefersReducedMotion();
 
   useEffect(() => {
     Promise.all([fetchViloyatlarGeoJSON(), fetchTumanlarGeoJSON()])
       .then(([vGeo, tGeo]) => {
         setViloyatlarGeo(vGeo);
         setTumanlarGeo(tGeo);
-        setLoading(false);
-      });
+        setTarget({ bounds: L.geoJSON(vGeo).getBounds(), zoom: 7, seq: 0 });
+      })
+      .catch(() => setLoadError(true));
   }, []);
 
-  const viloyatStats = useMemo(() => generateViloyatStats(), []);
+  const risk = useMemo(() => (tumanlarGeo ? buildRiskIndex(tumanlarGeo) : null), [tumanlarGeo]);
 
-  const tumanStats = useMemo(() => {
-    if (!selectedViloyatKod || !tumanlarGeo) return [];
-    return generateTumanStats(selectedViloyatKod, tumanlarGeo);
-  }, [selectedViloyatKod, tumanlarGeo]);
+  const viloyatRisk = selectedViloyat && risk ? risk.byViloyat.get(selectedViloyat) ?? null : null;
+  const tumanRisk = viloyatRisk && selectedTuman ? viloyatRisk.tumanlar.find(t => t.name === selectedTuman) ?? null : null;
+  const selectedRisk: SchoolRisk | null =
+    tumanRisk && selectedMaktab ? tumanRisk.schools.find(s => s.maktab.id === selectedMaktab.id) ?? null : null;
 
-  // Maktablar for selected tuman
-  const maktablar = useMemo(() => {
-    if (!selectedTuman || !selectedViloyat || !selectedViloyatKod) return [];
-    return generateMaktablar(selectedTuman, selectedViloyat, selectedViloyatKod, tumanlarGeo || undefined);
-  }, [selectedTuman, selectedViloyat, selectedViloyatKod, tumanlarGeo]);
+  const fly = useCallback((t: Omit<Target, 'seq'>) => setTarget(prev => ({ ...t, seq: (prev?.seq ?? 0) + 1 })), []);
 
-  const statsSummary = useMemo(() => {
-    if (level === 'maktab' && selectedMaktab) {
-      return { maktablar: 1, oquvchilar: selectedMaktab.oquvchilar_soni, ball: selectedMaktab.ortacha_ball };
-    }
-    if ((level === 'tuman') && selectedTuman) {
-      const t = tumanStats.find(s => s.nom === selectedTuman);
-      if (t) return { maktablar: t.maktablar_soni, oquvchilar: t.oquvchilar_soni, ball: t.ortacha_ball };
-    }
-    if (level === 'viloyat' && selectedViloyatKod) {
-      const v = viloyatStats.find(s => s.kod === selectedViloyatKod);
-      if (v) return { maktablar: v.maktablar_soni, oquvchilar: v.oquvchilar_soni, ball: v.ortacha_ball };
-    }
-    return {
-      maktablar: viloyatStats.reduce((s, v) => s + v.maktablar_soni, 0),
-      oquvchilar: viloyatStats.reduce((s, v) => s + v.oquvchilar_soni, 0),
-      ball: Math.round(viloyatStats.reduce((s, v) => s + v.ortacha_ball, 0) / viloyatStats.length),
-    };
-  }, [level, viloyatStats, selectedViloyatKod, selectedTuman, tumanStats, selectedMaktab]);
+  const flyToViloyat = useCallback((name: string) => {
+    const f = viloyatlarGeo?.features.find(x => x.properties.name === name);
+    if (f) fly({ bounds: L.geoJSON(f).getBounds(), zoom: 9 });
+  }, [viloyatlarGeo, fly]);
 
-  const searchResults = useMemo(() => {
-    if (!searchQuery.trim() || !viloyatlarGeo || !tumanlarGeo) return [];
-    const q = searchQuery.toLowerCase();
-    const results: { type: 'viloyat' | 'tuman'; name: string; parent?: string; kod?: string }[] = [];
-    for (const f of viloyatlarGeo.features) {
-      if (f.properties.name.toLowerCase().includes(q))
-        results.push({ type: 'viloyat', name: f.properties.name, kod: VILOYAT_NAME_TO_KOD[f.properties.name] });
-    }
-    for (const f of tumanlarGeo.features) {
-      if (f.properties.name.toLowerCase().includes(q))
-        results.push({ type: 'tuman', name: f.properties.name, parent: f.properties.viloyat });
-    }
-    return results.slice(0, 8);
-  }, [searchQuery, viloyatlarGeo, tumanlarGeo]);
+  const flyToTuman = useCallback((viloyat: string, tuman: string) => {
+    const f = tumanlarGeo?.features.find(x => x.properties.name === tuman && x.properties.viloyat === viloyat);
+    if (f) fly({ bounds: L.geoJSON(f).getBounds(), zoom: 12 });
+  }, [tumanlarGeo, fly]);
 
-  const handleViloyatSelect = useCallback((viloyatName: string, viloyatKod: string) => {
-    setSelectedViloyat(viloyatName);
-    setSelectedViloyatKod(viloyatKod);
-    setSelectedTuman(null);
-    setSelectedMaktab(null);
-    setLevel('viloyat');
-    if (viloyatlarGeo) {
-      const feature = viloyatlarGeo.features.find(f => f.properties.name === viloyatName);
-      if (feature) {
-        const geoLayer = L.geoJSON(feature);
-        setMapTarget({ center: geoLayer.getBounds().getCenter() as unknown as [number, number], zoom: 9, bounds: geoLayer.getBounds() });
-      }
-    }
-  }, [viloyatlarGeo]);
+  const goCountry = useCallback(() => {
+    setSelectedViloyat(null); setSelectedTuman(null); setSelectedMaktab(null);
+    setLevel('country'); setHoverKey(null);
+    fly({ bounds: viloyatlarGeo ? L.geoJSON(viloyatlarGeo).getBounds() : UZ_FALLBACK, zoom: 7 });
+  }, [viloyatlarGeo, fly]);
 
-  const handleTumanSelect = useCallback((tumanName: string) => {
-    setSelectedTuman(tumanName);
-    setSelectedMaktab(null);
-    setLevel('tuman');
-    const feature = tumanlarGeo?.features.find(f => f.properties.name === tumanName && f.properties.viloyat === selectedViloyat);
-    if (feature) {
-      const geoLayer = L.geoJSON(feature);
-      setMapTarget({ center: geoLayer.getBounds().getCenter() as unknown as [number, number], zoom: 12, bounds: geoLayer.getBounds() });
-    }
-  }, [tumanlarGeo, selectedViloyat]);
+  const goViloyat = useCallback((name: string) => {
+    setSelectedViloyat(name); setSelectedTuman(null); setSelectedMaktab(null);
+    setLevel('viloyat'); setHoverKey(null);
+    flyToViloyat(name);
+  }, [flyToViloyat]);
 
-  const handleMaktabSelect = useCallback((maktab: MaktabData) => {
-    setSelectedMaktab(maktab);
-    setLevel('maktab');
-    setMapTarget({ center: [maktab.lat, maktab.lng], zoom: 15 });
-  }, []);
+  const goTuman = useCallback((viloyat: string, tuman: string) => {
+    setSelectedViloyat(viloyat); setSelectedTuman(tuman); setSelectedMaktab(null);
+    setLevel('tuman'); setHoverKey(null);
+    flyToTuman(viloyat, tuman);
+  }, [flyToTuman]);
+
+  const selectSchool = useCallback((m: MaktabData) => {
+    setSelectedViloyat(m.viloyat); setSelectedTuman(m.tuman); setSelectedMaktab(m);
+    setLevel('maktab'); setHoverKey(null);
+    fly({ center: [m.lat, m.lng], zoom: 12 });
+  }, [fly]);
 
   const handleBack = useCallback(() => {
-    if (level === 'maktab') {
-      setSelectedMaktab(null);
-      setLevel('tuman');
-      if (tumanlarGeo && selectedTuman && selectedViloyat) {
-        const feature = tumanlarGeo.features.find(f => f.properties.name === selectedTuman && f.properties.viloyat === selectedViloyat);
-        if (feature) {
-          const geoLayer = L.geoJSON(feature);
-          setMapTarget({ center: geoLayer.getBounds().getCenter() as unknown as [number, number], zoom: 12, bounds: geoLayer.getBounds() });
-        }
-      }
-    } else if (level === 'tuman') {
-      setSelectedTuman(null);
-      setSelectedMaktab(null);
-      setLevel('viloyat');
-      if (viloyatlarGeo && selectedViloyat) {
-        const feature = viloyatlarGeo.features.find(f => f.properties.name === selectedViloyat);
-        if (feature) {
-          const geoLayer = L.geoJSON(feature);
-          setMapTarget({ center: geoLayer.getBounds().getCenter() as unknown as [number, number], zoom: 9, bounds: geoLayer.getBounds() });
-        }
-      }
-    } else if (level === 'viloyat') {
-      setSelectedViloyat(null);
-      setSelectedViloyatKod(null);
-      setSelectedTuman(null);
-      setSelectedMaktab(null);
-      setLevel('country');
-      setMapTarget({ center: UZ_CENTER, zoom: UZ_ZOOM });
-    }
-  }, [level, viloyatlarGeo, tumanlarGeo, selectedViloyat, selectedTuman]);
+    if (level === 'maktab' && selectedViloyat && selectedTuman) {
+      setSelectedMaktab(null); setLevel('tuman');
+    } else if (level === 'tuman' && selectedViloyat) goViloyat(selectedViloyat);
+    else goCountry();
+  }, [level, selectedViloyat, selectedTuman, goViloyat, goCountry]);
 
-  const handleGoHome = useCallback(() => {
-    setSelectedViloyat(null);
-    setSelectedViloyatKod(null);
-    setSelectedTuman(null);
-    setSelectedMaktab(null);
-    setLevel('country');
-    setMapTarget({ center: UZ_CENTER, zoom: UZ_ZOOM });
-  }, []);
+  const searchResults = useMemo<SearchItem[]>(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !viloyatlarGeo || !tumanlarGeo) return [];
+    const out: SearchItem[] = [];
+    for (const f of viloyatlarGeo.features)
+      if (f.properties.name.toLowerCase().includes(q)) out.push({ type: 'viloyat', name: f.properties.name, kod: VILOYAT_NAME_TO_KOD[f.properties.name] });
+    for (const f of tumanlarGeo.features)
+      if (f.properties.name.toLowerCase().includes(q)) out.push({ type: 'tuman', name: f.properties.name, parent: f.properties.viloyat });
+    return out.slice(0, 8);
+  }, [searchQuery, viloyatlarGeo, tumanlarGeo]);
 
-  const handleSearchSelect = useCallback((item: { type: string; name: string; parent?: string; kod?: string }) => {
-    setShowSearch(false);
-    setSearchQuery('');
-    if (item.type === 'viloyat' && item.kod) {
-      handleViloyatSelect(item.name, item.kod);
-    } else if (item.type === 'tuman' && item.parent) {
-      const parentKod = VILOYAT_NAME_TO_KOD[item.parent] || '';
-      if (level !== 'viloyat' || selectedViloyat !== item.parent) {
-        handleViloyatSelect(item.parent, parentKod);
-      }
-      setTimeout(() => handleTumanSelect(item.name), 300);
-    }
-  }, [handleViloyatSelect, handleTumanSelect, level, selectedViloyat]);
+  const handleSearchSelect = useCallback((item: SearchItem) => {
+    if (item.type === 'viloyat') goViloyat(item.name);
+    else if (item.parent) goTuman(item.parent, item.name);
+  }, [goViloyat, goTuman]);
 
-  const tile = TILE_URLS[tileLayer];
-  const LEVELS: MapLevel[] = ['country', 'viloyat', 'tuman', 'maktab'];
-  const LEVEL_LABELS: Record<MapLevel, string> = { country: 'Mamlakat', viloyat: 'Viloyat', tuman: 'Tuman', maktab: 'Maktab' };
-
-  if (loading) {
+  if (loadError) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <div className="w-10 h-10 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm text-slate-400">Xarita yuklanmoqda...</p>
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="glass rounded-2xl p-5 max-w-sm text-center">
+          <p className="text-sm text-slate-800">Xarita chegaralari yuklanmadi.</p>
+          <p className="mt-1 text-xs text-slate-500">Internet aloqasini tekshirib, sahifani qayta oching.</p>
+          <button type="button" onClick={() => window.location.reload()} className="btn-primary mt-4">Qayta yuklash</button>
         </div>
       </div>
     );
   }
 
-  const regionLabel = level === 'maktab' && selectedMaktab ? selectedMaktab.nom :
-    level === 'tuman' ? selectedTuman?.replace(/ [Tt]umani/g, '') :
-    level === 'viloyat' ? selectedViloyat?.replace(' viloyati', '').replace(' shahar', '') : "O'zbekiston";
+  if (!viloyatlarGeo || !tumanlarGeo || !risk) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center" role="status">
+          <div className="w-8 h-8 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-sm text-slate-500">Xarita yuklanmoqda...</p>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── what the panel shows at this level ── */
+  // At country level the title already says "O'zbekiston", so no breadcrumb.
+  const crumbs: Crumb[] = level === 'country' ? [] : [{ label: "O'zbekiston", onClick: goCountry }];
+  if (selectedViloyat) crumbs.push({ label: shortViloyat(selectedViloyat), onClick: level === 'tuman' || level === 'maktab' ? () => goViloyat(selectedViloyat) : undefined });
+  if (selectedTuman && selectedViloyat) crumbs.push({ label: shortTuman(selectedTuman), onClick: level === 'maktab' ? () => goTuman(selectedViloyat, selectedTuman) : undefined });
+
+  const title = tumanRisk ? tumanRisk.name : viloyatRisk ? viloyatRisk.name : "O'zbekiston";
+  const areaScore = tumanRisk ?? viloyatRisk;
+  const atDistrict = level === 'tuman' || level === 'maktab';
+  const queueSchools = atDistrict && tumanRisk ? tumanRisk.schools : viloyatRisk ? viloyatRisk.schools : risk.schools;
+  const queueAreas = viloyatRisk ? viloyatRisk.tumanlar : risk.viloyatlar;
+  const effectiveTab: QueueTab = atDistrict ? 'maktab' : tab;
+
+  const highlightedArea = typeof hoverKey === 'string' ? hoverKey : null;
+  const highlightedSchool = typeof hoverKey === 'number' ? hoverKey : null;
 
   return (
-    <div className="flex-1 flex overflow-hidden">
-      <div className="flex-1 relative">
-        <MapContainer
-          center={UZ_CENTER} zoom={UZ_ZOOM} maxBounds={UZ_BOUNDS}
-          maxBoundsViscosity={1.0} minZoom={5} maxZoom={18} zoomControl={false}
-          className="w-full h-full"
-        >
-          <TileLayer url={tile.url} attribution={tile.attribution} />
-          {tileLayer === 'hybrid' && <TileLayer url="https://stamen-tiles.a.ssl.fastly.net/toner-labels/{z}/{x}/{y}.png" attribution="" opacity={0.7} />}
-          <MapController target={mapTarget} />
+    <div className="flex-1 relative isolate overflow-hidden">
+      <MapContainer
+        center={[41.3, 64.5]} zoom={6} minZoom={4} maxZoom={18} zoomSnap={0.25}
+        maxBounds={MAX_BOUNDS} maxBoundsViscosity={0.8}
+        zoomControl={false} zoomAnimation={!reduced} fadeAnimation={!reduced} markerZoomAnimation={!reduced}
+        className="absolute inset-0 w-full h-full"
+      >
+        <TileLayer key={tile} url={TILES[tile].url} attribution={TILES[tile].attribution} className={tile === 'map' ? 'tiles-muted' : undefined} />
+        <MapController target={target} desktop={desktop} reduced={reduced} />
 
-          {level === 'country' && viloyatlarGeo && (
-            <ChoroplethViloyatLayer geojson={viloyatlarGeo} viloyatStats={viloyatStats} metric={metric} onSelect={handleViloyatSelect} />
-          )}
-          {(level === 'viloyat') && viloyatlarGeo && tumanlarGeo && selectedViloyat && selectedViloyatKod && (
-            <ChoroplethTumanLayer
-              viloyatGeo={viloyatlarGeo} tumanlarGeo={tumanlarGeo} viloyatName={selectedViloyat}
-              tumanStats={tumanStats} metric={metric} onSelect={handleTumanSelect} selectedTuman={selectedTuman}
-            />
-          )}
-          {(level === 'tuman' || level === 'maktab') && tumanlarGeo && selectedTuman && selectedViloyat && (
-            <MaktablarLayer
-              tumanlarGeo={tumanlarGeo} tumanName={selectedTuman} viloyatName={selectedViloyat}
-              maktablar={maktablar} onSelectMaktab={handleMaktabSelect}
-            />
-          )}
-        </MapContainer>
-
-        {/* NAVIGATION BAR */}
-        <div className="absolute top-2 left-2 right-2 sm:top-4 sm:left-4 sm:right-4 z-[1000] flex items-center gap-2 sm:gap-3 pointer-events-none">
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/50 px-1.5 py-1.5 flex items-center gap-1 pointer-events-auto breadcrumb-enter max-w-[calc(100vw-80px)] overflow-x-auto">
-            <button onClick={handleGoHome} title="Bosh sahifa"
-              className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
-                level === 'country' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:bg-slate-100 hover:text-blue-600'
-              }`}>
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0h4" />
-              </svg>
-            </button>
-
-            {level !== 'country' && selectedViloyat && (
-              <>
-                <svg className="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-                <button onClick={level !== 'viloyat' ? () => { setSelectedTuman(null); setSelectedMaktab(null); setLevel('viloyat'); if (viloyatlarGeo) { const f = viloyatlarGeo.features.find(x => x.properties.name === selectedViloyat); if (f) { const gl = L.geoJSON(f); setMapTarget({ center: gl.getBounds().getCenter() as unknown as [number, number], zoom: 9, bounds: gl.getBounds() }); } } } : undefined}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${level === 'viloyat' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-blue-600 cursor-pointer'}`}>
-                  {selectedViloyat.replace(' viloyati', '').replace(' shahar', '').replace(' Respublikasi', '')}
-                </button>
-              </>
-            )}
-
-            {(level === 'tuman' || level === 'maktab') && selectedTuman && (
-              <>
-                <svg className="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-                <button onClick={level === 'maktab' ? () => { setSelectedMaktab(null); setLevel('tuman'); } : undefined}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${level === 'tuman' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-blue-600 cursor-pointer'}`}>
-                  {selectedTuman.replace(/ [Tt]umani/g, '')}
-                </button>
-              </>
-            )}
-
-            {level === 'maktab' && selectedMaktab && (
-              <>
-                <svg className="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
-                <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow-sm">
-                  {selectedMaktab.raqam}-maktab
-                </span>
-              </>
-            )}
-
-            {level !== 'country' && (
-              <>
-                <div className="w-px h-5 bg-slate-200 mx-0.5" />
-                <button onClick={handleBack} className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:bg-red-50 hover:text-red-500 transition-all cursor-pointer" title="Orqaga">
-                  <ChevronLeft size={16} />
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Level indicator */}
-          <div className="hidden sm:flex bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/50 px-3 py-2 pointer-events-auto items-center gap-2">
-            {LEVELS.map((l, i) => (
-              <div key={l} className="flex items-center gap-2">
-                {i > 0 && <div className={`w-4 h-0.5 rounded-full ${i <= LEVELS.indexOf(level) ? 'bg-blue-400' : 'bg-slate-200'}`} />}
-                <div className={`flex items-center gap-1.5 ${l === level ? '' : 'opacity-40'}`}>
-                  <div className={`w-2.5 h-2.5 rounded-full border-2 ${
-                    l === level ? 'bg-blue-600 border-blue-600 level-active' :
-                    LEVELS.indexOf(l) < LEVELS.indexOf(level) ? 'bg-blue-400 border-blue-400' :
-                    'bg-transparent border-slate-300'
-                  }`} />
-                  <span className={`text-[10px] font-semibold hidden sm:inline ${l === level ? 'text-slate-700' : 'text-slate-400'}`}>
-                    {LEVEL_LABELS[l]}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex-1" />
-
-          {/* Search */}
-          <div className="pointer-events-auto">
-            {showSearch ? (
-              <div className="bg-white rounded-2xl shadow-lg border border-slate-200 w-64 sm:w-72 overflow-hidden">
-                <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-slate-100">
-                  <Search size={14} className="text-slate-400 shrink-0" />
-                  <input autoFocus value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-                    placeholder="Viloyat yoki tuman qidirish..."
-                    className="flex-1 text-sm outline-none bg-transparent text-slate-700 placeholder:text-slate-300"
-                    onKeyDown={e => e.key === 'Escape' && (setShowSearch(false), setSearchQuery(''))} />
-                  <button onClick={() => (setShowSearch(false), setSearchQuery(''))}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 hover:bg-slate-200 cursor-pointer font-mono">esc</button>
-                </div>
-                {searchResults.length > 0 && (
-                  <div className="max-h-60 overflow-y-auto">
-                    {searchResults.map((r, i) => (
-                      <button key={i} onClick={() => handleSearchSelect(r)}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-blue-50 transition-colors flex items-center gap-2.5 cursor-pointer border-b border-slate-50 last:border-0">
-                        <span className={`text-[10px] w-5 h-5 rounded-md flex items-center justify-center font-bold ${r.type === 'viloyat' ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'}`}>
-                          {r.type === 'viloyat' ? 'V' : 'T'}
-                        </span>
-                        <div>
-                          <p className="text-sm font-medium text-slate-700">{r.name}</p>
-                          {r.parent && <p className="text-[10px] text-slate-400">{r.parent}</p>}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button onClick={() => setShowSearch(true)}
-                className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/50 p-2 sm:px-3.5 sm:py-2 flex items-center gap-2 hover:bg-white transition-colors cursor-pointer">
-                <Search size={14} className="text-slate-400" />
-                <span className="text-xs text-slate-400 font-medium hidden sm:inline">Qidirish</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* RIGHT CONTROLS */}
-        <div className="absolute bottom-2 right-2 sm:bottom-4 sm:right-4 z-[1000] flex flex-col gap-2">
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/50 p-1.5 flex flex-col gap-1">
-            {([
-              { key: 'map' as TileLayerType, icon: MapIcon, label: 'Xarita' },
-              { key: 'satellite' as TileLayerType, icon: Globe, label: 'Sputnik' },
-              { key: 'hybrid' as TileLayerType, icon: Satellite, label: 'Gibrid' },
-            ]).map(({ key, icon: Icon, label }) => (
-              <button key={key} onClick={() => setTileLayer(key)} title={label}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
-                  tileLayer === key ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:bg-slate-100 hover:text-blue-600'
-                }`}>
-                <Icon size={15} />
-              </button>
-            ))}
-          </div>
-          <button onClick={() => {
-            navigator.geolocation.getCurrentPosition(
-              pos => setMapTarget({ center: [pos.coords.latitude, pos.coords.longitude], zoom: 13 }),
-              () => {}, { enableHighAccuracy: true, timeout: 10000 }
-            );
-          }} className="w-9 h-9 sm:w-[45px] sm:h-[45px] bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/50 flex items-center justify-center hover:bg-white transition-colors cursor-pointer">
-            <Navigation size={16} className="text-blue-600" />
-          </button>
-        </div>
-
-        {/* STATS BOX — hidden on mobile, visible on sm+ */}
-        <div className="hidden sm:block absolute bottom-4 left-4 z-[1000] bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/50 stats-glow overflow-hidden">
-          <div className="px-4 py-3 flex items-center gap-4">
-            <div className="relative w-14 h-14 shrink-0">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 44 44">
-                <circle cx="22" cy="22" r="18" fill="none" stroke="#f1f5f9" strokeWidth="4" />
-                <circle cx="22" cy="22" r="18" fill="none"
-                  stroke={interpolateColor(statsSummary.ball, 100)}
-                  strokeWidth="4" strokeDasharray={`${statsSummary.ball * 1.131} 113.1`} strokeLinecap="round"
-                  style={{ transition: 'stroke-dasharray 0.8s ease' }} />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-sm font-black text-slate-800 leading-none">{statsSummary.ball}%</span>
-                <span className="text-[7px] text-slate-400 font-medium">o'rt. ball</span>
-              </div>
-            </div>
-            <div className="h-10 w-px bg-slate-200/70" />
-            <div>
-              <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">{regionLabel}</p>
-              <div className="flex gap-3">
-                <div>
-                  <p className="text-base font-black text-slate-800 leading-tight">{formatNumber(statsSummary.maktablar)}</p>
-                  <p className="text-[8px] text-slate-400 font-medium">maktab</p>
-                </div>
-                <div>
-                  <p className="text-base font-black text-blue-600 leading-tight">{formatNumber(statsSummary.oquvchilar)}</p>
-                  <p className="text-[8px] text-blue-400 font-medium">o'quvchi</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="h-1 bg-slate-100 flex">
-            <div className="h-full bg-emerald-500 transition-all duration-700" style={{ width: statsSummary.ball + '%' }} />
-            <div className="h-full bg-red-400 transition-all duration-700" style={{ width: (100 - statsSummary.ball) + '%' }} />
-          </div>
-        </div>
-        {/* Mobile mini stats */}
-        <div className="sm:hidden absolute bottom-2 left-2 z-[1000] bg-white/95 backdrop-blur-md rounded-xl shadow-lg border border-white/50 px-2.5 py-1.5 flex items-center gap-2">
-          <span className="text-xs font-black" style={{ color: interpolateColor(statsSummary.ball, 100) }}>{statsSummary.ball}%</span>
-          <span className="text-[9px] text-slate-400">{formatNumber(statsSummary.maktablar)} maktab</span>
-        </div>
-
-        <MapLegend metric={metric} />
-
-        <button onClick={() => setShowPanel(!showPanel)}
-          className="hidden lg:block absolute top-1/2 -translate-y-1/2 z-[999] bg-white/90 backdrop-blur-md rounded-l-2xl shadow-lg border border-r-0 border-white/50 p-2 hover:bg-white transition-all cursor-pointer group"
-          style={{ right: showPanel ? '320px' : '0px', transition: 'right 0.3s ease' }}>
-          <ChevronLeft size={14} className={`text-slate-400 group-hover:text-blue-600 transition-all ${showPanel ? '' : 'rotate-180'}`} />
-        </button>
-        {/* Mobile panel toggle */}
-        {!showPanel && (
-          <button onClick={() => setShowPanel(true)}
-            className="lg:hidden absolute bottom-2 left-1/2 -translate-x-1/2 z-[1000] bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-white/50 px-4 py-2 cursor-pointer">
-            <span className="text-xs font-medium text-slate-600">Ma'lumotlar ↑</span>
-          </button>
+        {level === 'country' && (
+          <ChoroplethViloyatLayer geojson={viloyatlarGeo} risk={risk} highlighted={highlightedArea}
+            onSelect={goViloyat} onHover={setHoverKey} />
         )}
-      </div>
+        {level === 'viloyat' && viloyatRisk && (
+          <ChoroplethTumanLayer viloyatGeo={viloyatlarGeo} tumanlarGeo={tumanlarGeo} viloyat={viloyatRisk}
+            highlighted={highlightedArea}
+            onSelect={(t) => goTuman(viloyatRisk.name, t)} onHover={setHoverKey} />
+        )}
+        {atDistrict && tumanRisk && selectedViloyat && (
+          <MaktablarLayer tumanlarGeo={tumanlarGeo} tumanName={tumanRisk.name} viloyatName={selectedViloyat}
+            schools={tumanRisk.schools} selectedId={selectedMaktab?.id ?? null} highlightedId={highlightedSchool}
+            onSelect={selectSchool} onHover={setHoverKey} />
+        )}
+      </MapContainer>
 
-      {/* SIDEBAR PANEL — desktop: right side, mobile: bottom sheet */}
-      {showPanel && <div className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={() => setShowPanel(false)} />}
-      <div className={`
-        fixed bottom-0 left-0 right-0 z-50 lg:static lg:z-auto
-        bg-white border-t lg:border-t-0 lg:border-l border-slate-200
-        flex flex-col overflow-hidden transition-all duration-300
-        ${showPanel ? 'max-h-[55vh] lg:max-h-none lg:w-80' : 'max-h-0 lg:max-h-none lg:w-0'}
-        rounded-t-2xl lg:rounded-none
-      `}>
-        <div className="flex flex-col overflow-y-auto lg:min-w-[320px]">
-          {/* Mobile drag handle */}
-          <div className="lg:hidden flex justify-center py-2 shrink-0">
-            <div className="w-10 h-1 bg-slate-300 rounded-full" />
-          </div>
-          {level !== 'maktab' && (
-            <div className="p-4 border-b border-slate-100 bg-gradient-to-b from-slate-50 to-white">
-              <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3">Ko'rsatkich</h3>
-              <div className="flex flex-wrap gap-1">
-                {(Object.keys(MAP_METRIC_LABELS) as MapMetricType[]).map(k => (
-                  <button key={k} onClick={() => setMetric(k)}
-                    className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all cursor-pointer ${
-                      metric === k ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                    }`}>
-                    {MAP_METRIC_LABELS[k]}
-                  </button>
-                ))}
-              </div>
-            </div>
+      {/* Map chrome: legend + base-layer toggle */}
+      <div className="absolute z-[1000] top-2 right-2 md:top-auto md:bottom-4 md:right-4 flex items-center gap-2 pointer-events-none">
+        <MapLegend className="pointer-events-auto hidden sm:flex" />
+        <button type="button" onClick={() => setTile(tile === 'map' ? 'satellite' : 'map')}
+          className="glass pointer-events-auto rounded-xl w-9 h-9 flex items-center justify-center text-slate-600 hover:text-slate-900 cursor-pointer"
+          aria-label={tile === 'map' ? "Sun'iy yo'ldosh xaritasiga o'tish" : "Oddiy xaritaga o'tish"}
+          title={tile === 'map' ? "Sun'iy yo'ldosh" : 'Xarita'}>
+          <Layers size={16} />
+        </button>
+      </div>
+      <MapLegend className="sm:hidden absolute z-[1000] top-2 left-2 legend-compact" />
+
+      {/* Priority queue: floating glass panel (desktop) / bottom sheet (mobile) */}
+      <aside
+        aria-label="Ko'rish kerak navbati"
+        className="glass absolute z-[1001] inset-x-2 bottom-2 rounded-2xl flex flex-col overflow-hidden sheet
+                   md:inset-x-auto md:left-4 md:top-4 md:bottom-4 md:w-[380px]"
+        style={desktop ? undefined : { height: `${(sheetFull ? SHEET_FULL : SHEET_PEEK) * 100}dvh` }}
+      >
+        <button type="button" onClick={() => setSheetFull(!sheetFull)}
+          className="md:hidden shrink-0 flex justify-center pt-2 pb-1 cursor-pointer"
+          aria-label={sheetFull ? "Ro'yxatni kichraytirish" : "Ro'yxatni kattalashtirish"} aria-expanded={sheetFull}>
+          <span className="block w-10 h-1 rounded-full bg-slate-400/70" />
+        </button>
+
+        <PanelHeader
+          crumbs={crumbs} title={title}
+          areaScore={areaScore ? { score: areaScore.score, level: areaScore.level } : null}
+          onBack={level !== 'country' ? handleBack : null}
+          searchQuery={searchQuery} onSearchQuery={setSearchQuery}
+          searchResults={searchResults} onSearchSelect={handleSearchSelect}
+        />
+
+        <div className="flex-1 overflow-y-auto overscroll-contain">
+          {selectedRisk && (
+            <SchoolDetail s={selectedRisk} onClose={() => { setSelectedMaktab(null); setLevel('tuman'); }} />
           )}
-
-          <TalimRegionPanel
-            level={level}
-            viloyatName={selectedViloyat}
-            viloyatKod={selectedViloyatKod}
-            tumanName={selectedTuman}
-            viloyatStats={viloyatStats}
-            tumanStats={tumanStats}
-            maktablar={maktablar}
-            selectedMaktab={selectedMaktab}
-            metric={metric}
-            onSelectMaktab={handleMaktabSelect}
+          <RiskQueue
+            tab={effectiveTab}
+            onTab={atDistrict ? null : setTab}
+            areaTabLabel={viloyatRisk ? 'Tumanlar' : 'Viloyatlar'}
+            schools={queueSchools}
+            areas={queueAreas}
+            showSchoolPlace={!atDistrict}
+            filter={filter}
+            onFilter={setFilter}
+            selectedSchoolId={selectedMaktab?.id ?? null}
+            hoverKey={hoverKey}
+            onHover={setHoverKey}
+            onSelectSchool={(s) => selectSchool(s.maktab)}
+            onSelectArea={(name) => (viloyatRisk ? goTuman(viloyatRisk.name, name) : goViloyat(name))}
           />
+          <FormulaNote />
         </div>
-      </div>
+      </aside>
     </div>
   );
 }

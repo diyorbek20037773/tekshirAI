@@ -1,0 +1,66 @@
+/* Xatodan xotiraga — game animations. Scoped by the .xq- prefix. */
+
+.xq-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.xq-play-bg {
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(59, 130, 246, 0.35), transparent 60%),
+    linear-gradient(180deg, #0b1630 0%, #0f1f45 55%, #13285a 100%);
+}
+
+/* Timer bar: width shrinks over --xq-duration, paused once answered */
+.xq-timer-fill {
+  transform-origin: left center;
+  animation: xq-timer var(--xq-duration, 20s) linear forwards;
+}
+.xq-timer-fill.is-paused { animation-play-state: paused; }
+@keyframes xq-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.xq-enter { animation: xq-enter 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes xq-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.xq-sheet { animation: xq-sheet 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes xq-sheet {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: none; }
+}
+
+.xq-pop { animation: xq-pop 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes xq-pop {
+  0% { transform: scale(0.85); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.xq-shake { animation: xq-shake 360ms ease-in-out; }
+@keyframes xq-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+
+.xq-count { animation: xq-count 900ms ease-out both; }
+@keyframes xq-count {
+  0% { transform: scale(1.6); opacity: 0; }
+  30% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.9; }
+}
+
+.xq-ring { transition: stroke-dashoffset 900ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.xq-bar { transition: width 900ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .xq-enter, .xq-sheet, .xq-pop, .xq-shake, .xq-count { animation: xq-fade 150ms ease both; }
+  .xq-ring, .xq-bar { transition: none; }
+}
+@keyframes xq-fade { from { opacity: 0; } to { opacity: 1; } }

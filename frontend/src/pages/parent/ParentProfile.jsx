@@ -40,8 +40,8 @@ export default function ParentProfile() {
   const stats = childData?.stats
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-4 py-4">
+    <div className="min-h-screen app-bg">
+      <div className="glass-nav px-4 py-4">
         <div className="max-w-lg mx-auto flex items-center gap-3">
           <Link to="/parent" className="p-2 hover:bg-gray-100 rounded-lg">
             <ArrowLeft className="w-5 h-5 text-gray-600" />
@@ -52,12 +52,12 @@ export default function ParentProfile() {
 
       <div className="max-w-lg mx-auto p-4 space-y-4">
         {/* Ota-ona ma'lumotlari */}
-        <div className="bg-gradient-to-r from-accent-500 to-accent-600 rounded-xl p-5 text-white">
+        <div className="glass-card rounded-2xl p-5 border-t-4 border-t-accent-500">
           <div className="flex items-center gap-4">
-            <img src="/avatars/parent.jpg" alt="Avatar" className="w-20 h-20 rounded-full object-cover border-3 border-white/30 shadow-lg" />
+            <img src="/avatars/parent.jpg" alt="Avatar" className="w-20 h-20 rounded-full object-cover ring-2 ring-white shadow-sm" />
             <div>
-              <h2 className="text-xl font-bold">{parentName}</h2>
-              <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full">Ota-ona</span>
+              <h2 className="text-xl font-bold text-gray-900">{parentName}</h2>
+              <span className="text-xs bg-accent-50 text-accent-700 px-2 py-0.5 rounded-full">Ota-ona</span>
             </div>
           </div>
         </div>
@@ -72,7 +72,7 @@ export default function ParentProfile() {
         ) : (
           <>
             {/* Farzand ma'lumotlari */}
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <div className="glass-card rounded-xl p-4">
               <h3 className="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-2">
                 <Heart className="w-4 h-4 text-pink-500" /> Farzandim
               </h3>
@@ -140,7 +140,7 @@ export default function ParentProfile() {
             </div>
 
             {/* Bildirishnomalar */}
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <div className="glass-card rounded-xl p-4">
               <h3 className="text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                 <Bell className="w-4 h-4 text-blue-500" /> Bildirishnomalar
               </h3>
@@ -154,7 +154,7 @@ export default function ParentProfile() {
             </div>
 
             {/* Telegram bot havolasi */}
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <div className="glass-card rounded-xl p-4">
               <h3 className="text-sm font-semibold text-gray-800 mb-2">Foydali buyruqlar</h3>
               <div className="space-y-1.5">
                 <p className="text-xs text-gray-600"><code className="bg-gray-100 px-1.5 py-0.5 rounded text-primary-600">/connect</code> — Farzandni bog'lash</p>

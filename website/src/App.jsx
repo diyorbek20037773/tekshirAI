@@ -21,6 +21,7 @@ export default function App() {
       <Nav />
       <main>
         <Hero />
+        <Stats />
         <Problem />
         <HowItWorks />
         <Features />
@@ -28,7 +29,6 @@ export default function App() {
         <DemoVideo />
         <GeoDashboard />
         <TwoWays />
-        <Stats />
         <Tech />
         <Achievements />
         <Team />

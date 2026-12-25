@@ -17,6 +17,12 @@ class Settings(BaseSettings):
 
     # Telegram Bot
     TELEGRAM_BOT_TOKEN: str = ""
+    # "polling" (default: local, VPS) or "webhook" (Render Free: an incoming update wakes
+    # the sleeping service; polling would die when it spins down).
+    BOT_MODE: str = "polling"
+    # Public https base for the webhook; empty -> RENDER_EXTERNAL_URL (set by Render).
+    WEBHOOK_BASE_URL: str = ""
+    RENDER_EXTERNAL_URL: str = ""
 
     # Gemini API
     GEMINI_API_KEYS: str = ""  # vergul bilan ajratilgan: key1,key2,key3
@@ -54,6 +60,14 @@ class Settings(BaseSettings):
     def gemini_keys(self) -> List[str]:
         """Gemini API kalitlar ro'yxati"""
         return [k.strip() for k in self.GEMINI_API_KEYS.split(",") if k.strip()]
+
+    @property
+    def bot_webhook_mode(self) -> bool:
+        return self.BOT_MODE.strip().lower() == "webhook"
+
+    @property
+    def webhook_base_url(self) -> str:
+        return (self.WEBHOOK_BASE_URL or self.RENDER_EXTERNAL_URL).strip().rstrip("/")
 
     @property
     def admin_telegram_ids(self) -> List[int]:

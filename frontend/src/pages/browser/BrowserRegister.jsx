@@ -84,7 +84,7 @@ export default function BrowserRegister() {
   // Rol tanlash ekrani
   if (!role) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="min-h-screen app-bg flex items-center justify-center p-4">
         <div className="w-full max-w-sm">
           <div className="flex flex-col items-center mb-8">
             <div className="w-16 h-16 rounded-2xl bg-primary-600 flex items-center justify-center shadow-lg mb-3">
@@ -102,7 +102,7 @@ export default function BrowserRegister() {
               const Icon = c.icon
               return (
                 <button key={key} onClick={() => setRole(key)}
-                  className="w-full bg-white rounded-2xl p-4 flex items-center gap-4 shadow-sm border border-gray-100 hover:shadow-md hover:border-primary-200 transition">
+                  className="glass-card w-full rounded-2xl p-4 flex items-center gap-4 hover:shadow-md hover:border-primary-200 transition">
                   <div className="w-11 h-11 rounded-xl bg-primary-50 flex items-center justify-center">
                     <Icon className="w-6 h-6 text-primary-600" />
                   </div>
@@ -159,10 +159,10 @@ export default function BrowserRegister() {
     }
   }
 
-  const inputCls = 'w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400'
+  const inputCls = 'w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="min-h-screen app-bg p-4">
       <div className="max-w-md mx-auto">
         <button onClick={() => setRole('')} className="flex items-center gap-2 text-gray-500 mb-4 hover:text-gray-700">
           <ArrowLeft className="w-5 h-5" /> Orqaga

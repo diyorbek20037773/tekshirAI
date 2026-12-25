@@ -8,3 +8,12 @@ export function formatPercent(n: number | null): string {
   if (n === null) return '—';
   return n + '%';
 }
+
+/** "Surxondaryo viloyati" → "Surxondaryo", "Toshkent shahar" → "Toshkent sh." */
+export function shortViloyat(name: string): string {
+  return name.replace(' viloyati', '').replace(' shahar', ' sh.').replace(' Respublikasi', '');
+}
+
+export function shortTuman(name: string): string {
+  return name.replace(/ [Tt]umani/g, '').replace(/ shahri/g, ' sh.');
+}

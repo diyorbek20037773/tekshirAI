@@ -2,7 +2,7 @@
 
 import logging
 from collections import defaultdict
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, desc, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,13 +11,12 @@ from sqlalchemy.orm import defer
 from backend.database import get_db
 from backend.models.user import User
 from backend.models.submission import Submission
-from backend.services.gemini_service import GeminiService
 from backend.services.analytics import subject_eq
+from backend.services.career_service import build_career_prediction, send_career_alert
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/analysis", tags=["analysis"])
 
-gemini_service = GeminiService()
 
 
 def _risk_level(score: float) -> str:
@@ -305,9 +304,10 @@ async def get_classroom_risks(
 
 @router.get("/career-prediction/{telegram_id}")
 async def get_career_prediction(telegram_id: int, db: AsyncSession = Depends(get_db)):
-    """O'quvchining fan natijalariga qarab kasbiy yo'nalish bashorati."""
+    """O'quvchining fan natijalari, viktorinalari va faolligiga qarab kasbiy yo'nalish tahlili.
 
-    # O'quvchini topish
+    Data = completed homework checks + finished quizzes ("Xatodan xotiraga"); see career_service.
+    """
     result = await db.execute(
         select(User).where(User.telegram_id == telegram_id, User.role == "student")
     )
@@ -315,88 +315,34 @@ async def get_career_prediction(telegram_id: int, db: AsyncSession = Depends(get
     if not user:
         return JSONResponse(status_code=404, content={"detail": "O'quvchi topilmadi"})
 
-    # Barcha submissionlarni olish
-    subs_result = await db.execute(
-        select(Submission)
-        .options(defer(Submission.image_url))
-        .where(and_(Submission.student_id == user.id, Submission.status == "completed"))
-        .order_by(desc(Submission.created_at))
-        .limit(100)
-    )
-    submissions = subs_result.scalars().all()
-
-    # Minimum 5 ta submission kerak
-    if len(submissions) < 5:
-        return {
-            "ready": False,
-            "message": f"Kasb yo'nalishini aniqlash uchun kamida 5 ta tekshiruv kerak. Hozircha {len(submissions)} ta bor.",
-            "submissions_needed": 5 - len(submissions),
-            "career_directions": [],
-        }
-
-    # Fan bo'yicha o'rtacha ballarni hisoblash
-    subject_scores = defaultdict(list)
-    all_weak = []
-    all_strong = []
-
-    for sub in submissions:
-        subj = sub.subject or "matematika"
-        if sub.score is not None:
-            subject_scores[subj].append(sub.score)
-        ai = sub.ai_result
-        if ai:
-            all_weak.extend(ai.get("weak_topics", []))
-            # Kuchli mavzularni aniqlash
-            for p in ai.get("problems", []):
-                if p.get("score", 0) >= 1:
-                    all_strong.append(p.get("problem_text", "")[:50])
-
-    # Kamida 2 ta fan kerak yaxshi bashorat uchun
-    subjects_avg = {}
-    for subj, scores in subject_scores.items():
-        subjects_avg[subj] = round(sum(scores) / len(scores), 1)
-
-    if len(subjects_avg) < 2:
-        return {
-            "ready": False,
-            "message": "Kasb yo'nalishini aniqlash uchun kamida 2 ta fandan natija kerak.",
-            "current_subjects": list(subjects_avg.keys()),
-            "career_directions": [],
-        }
-
-    # Zaif va kuchli mavzularni saralash
-    weak_counts = defaultdict(int)
-    for t in all_weak:
-        weak_counts[t] += 1
-    top_weak = [t for t, _ in sorted(weak_counts.items(), key=lambda x: -x[1])[:5]]
-
-    strong_counts = defaultdict(int)
-    for t in all_strong:
-        strong_counts[t] += 1
-    top_strong = [t for t, _ in sorted(strong_counts.items(), key=lambda x: -x[1])[:5]]
-
-    # Gemini ga yuborish
-    student_data = {
-        "grade": user.grade or 7,
-        "total_submissions": len(submissions),
-        "subjects": subjects_avg,
-        "weak_topics": top_weak,
-        "strong_topics": top_strong,
-    }
-
-    prediction = await gemini_service.predict_career(student_data)
-
+    prediction = await build_career_prediction(db, user)
     if prediction.get("error"):
-        return JSONResponse(
-            status_code=500,
-            content={"detail": prediction.get("error_message", "AI xatolik")},
-        )
+        return JSONResponse(status_code=500, content={"detail": prediction.get("message") or "AI xatolik"})
+    return prediction
 
-    return {
-        "ready": True,
-        "student_name": user.full_name,
-        "grade": user.grade,
-        "subjects_analyzed": subjects_avg,
-        "total_submissions": len(submissions),
-        **prediction,
-    }
+
+@router.post("/career-alert/{child_telegram_id}")
+async def send_career_alert_now(
+    child_telegram_id: int,
+    parent_telegram_id: int = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    """Ota-ona tugmasi: kasb yo'nalishi xabarini ota-onaning Telegram'iga yuborish.
+
+    Only the linked parent may trigger it. Rate-limited (10 min) inside career_service.
+    Returns {status: sent|skipped|failed, reason, message}.
+    """
+    parent = (await db.execute(
+        select(User).where(User.telegram_id == parent_telegram_id, User.role == "parent")
+        .order_by(desc(User.created_at))
+    )).scalars().first()
+    if not parent:
+        return JSONResponse(status_code=404, content={"detail": "Ota-ona topilmadi"})
+    child = (await db.execute(
+        select(User).where(
+            User.telegram_id == child_telegram_id, User.role == "student", User.parent_id == parent.id
+        )
+    )).scalars().first()
+    if not child:
+        return JSONResponse(status_code=404, content={"detail": "Bu farzand sizga bog'lanmagan"})
+    return await send_career_alert(child.id, trigger="manual")

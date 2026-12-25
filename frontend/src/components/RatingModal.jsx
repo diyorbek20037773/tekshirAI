@@ -46,7 +46,7 @@ export default function RatingModal({ onClose }) {
   if (submitted) {
     return (
       <div style={overlayStyle} onClick={onClose}>
-        <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center" onClick={e => e.stopPropagation()}>
+        <div className="glass-strong rounded-2xl p-6 max-w-sm w-full text-center" onClick={e => e.stopPropagation()}>
           <p className="text-4xl mb-3">🎉</p>
           <p className="text-lg font-bold text-gray-800">Rahmat!</p>
           <p className="text-sm text-gray-500 mt-1">Bahoyingiz qabul qilindi</p>
@@ -57,11 +57,11 @@ export default function RatingModal({ onClose }) {
 
   return (
     <div style={overlayStyle} onClick={onClose}>
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="glass-strong rounded-2xl p-6 max-w-sm w-full shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-gray-800">Ilovani baholang</h3>
           <button onClick={onClose}
-            className="p-1 text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+            className="icon-btn -mr-2" aria-label="Yopish"><X className="w-5 h-5" /></button>
         </div>
 
         <p className="text-sm text-gray-500 mb-4">TekshirAI sizga yoqdimi? Baholang!</p>
@@ -92,11 +92,11 @@ export default function RatingModal({ onClose }) {
 
         <div className="flex gap-2">
           <button onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-sm text-gray-500 hover:bg-gray-50 border border-gray-200">
+            className="btn-secondary flex-1 text-sm font-medium rounded-xl">
             Keyinroq
           </button>
           <button onClick={handleSubmit} disabled={stars === 0 || loading}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600 disabled:opacity-40">
+            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-40">
             {loading ? 'Yuborilmoqda...' : 'Yuborish'}
           </button>
         </div>

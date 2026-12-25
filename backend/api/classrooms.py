@@ -5,6 +5,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import noload
 
 from backend.database import get_db
 from backend.api.auth import get_current_user
@@ -24,26 +25,36 @@ async def list_classrooms(
 ):
     """O'qituvchining barcha sinflari."""
     result = await db.execute(
-        select(Classroom).where(Classroom.teacher_id == current_user.id)
+        select(Classroom)
+        # The response uses only scalar columns: skip the selectin eager chain
+        # (teacher, and every ClassroomStudent -> User -> game profile).
+        .options(noload(Classroom.teacher), noload(Classroom.students))
+        .where(Classroom.teacher_id == current_user.id)
     )
     classrooms = result.scalars().all()
+    classroom_ids = [c.id for c in classrooms]
+
+    # Two GROUP BY queries for all classrooms instead of two queries per classroom (N+1)
+    student_counts: dict = {}
+    avg_scores: dict = {}
+    if classroom_ids:
+        count_rows = await db.execute(
+            select(ClassroomStudent.classroom_id, func.count())
+            .where(ClassroomStudent.classroom_id.in_(classroom_ids))
+            .group_by(ClassroomStudent.classroom_id)
+        )
+        student_counts = {cid: cnt for cid, cnt in count_rows.all()}
+        avg_rows = await db.execute(
+            select(Submission.classroom_id, func.avg(Submission.score))
+            .where(Submission.classroom_id.in_(classroom_ids), Submission.status == "completed")
+            .group_by(Submission.classroom_id)
+        )
+        avg_scores = {cid: avg for cid, avg in avg_rows.all()}
 
     response = []
     for c in classrooms:
-        # O'quvchilar soni
-        count_result = await db.execute(
-            select(func.count()).select_from(ClassroomStudent)
-            .where(ClassroomStudent.classroom_id == c.id)
-        )
-        student_count = count_result.scalar() or 0
-
-        # O'rtacha ball
-        avg_result = await db.execute(
-            select(func.avg(Submission.score)).where(
-                and_(Submission.classroom_id == c.id, Submission.status == "completed")
-            )
-        )
-        avg_score = avg_result.scalar()
+        student_count = student_counts.get(c.id, 0) or 0
+        avg_score = avg_scores.get(c.id)
 
         response.append(ClassroomWithStats(
             id=c.id,

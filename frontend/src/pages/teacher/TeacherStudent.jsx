@@ -103,7 +103,7 @@ function SubmissionCard({ sub, studentName }) {
   }
 
   return (
-    <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+    <div className="glass-card rounded-xl p-4">
       {/* Header: fan, sana, baho, tugmalar */}
       <div className="flex items-center justify-between mb-3">
         <div>
@@ -118,7 +118,7 @@ function SubmissionCard({ sub, studentName }) {
                 onChange={e => setNewScore(e.target.value)}
                 className="w-14 px-2 py-1 border border-gray-200 rounded text-sm text-center" />
               <button onClick={handleSaveScore} disabled={saving}
-                className="p-1 text-success-500 hover:bg-success-50 rounded"><Check className="w-4 h-4" /></button>
+                className="p-1 text-success-600 hover:bg-success-50 rounded"><Check className="w-4 h-4" /></button>
               <button onClick={() => setEditing(false)}
                 className="p-1 text-gray-400 hover:bg-gray-50 rounded"><X className="w-4 h-4" /></button>
             </div>
@@ -126,7 +126,7 @@ function SubmissionCard({ sub, studentName }) {
             <button onClick={() => { setEditing(true); setNewScore(currentScore) }}
               className="flex items-center gap-1 group">
               <span className={`text-lg font-bold ${
-                currentScore >= 80 ? 'text-success-500' : currentScore >= 60 ? 'text-accent-500' : 'text-danger-500'
+                currentScore >= 80 ? 'text-success-600' : currentScore >= 60 ? 'text-accent-600' : 'text-danger-500'
               }`}>{currentScore}%</span>
               <Edit3 className="w-3 h-3 text-gray-300 group-hover:text-primary-500" />
             </button>
@@ -185,7 +185,7 @@ function SubmissionCard({ sub, studentName }) {
 
 function CareerPredictionCard({ careerPrediction, careerLoading, onFetch }) {
   return (
-    <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+    <div className="glass-card rounded-xl p-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Compass className="w-5 h-5 text-purple-500" />
@@ -232,7 +232,7 @@ function CareerPredictionCard({ careerPrediction, careerLoading, onFetch }) {
                 <p className="text-xs text-gray-600">{career.advice}</p>
               </div>
               <div className="mt-2 w-full bg-gray-100 rounded-full h-1.5">
-                <div className="bg-gradient-to-r from-purple-400 to-purple-600 h-1.5 rounded-full transition-all"
+                <div className="bg-purple-500 h-1.5 rounded-full transition-all"
                   style={{ width: `${career.match_score}%` }}></div>
               </div>
             </div>
@@ -295,7 +295,7 @@ export default function TeacherStudent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen app-bg flex items-center justify-center">
         <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary-200 border-t-primary-500"></div>
       </div>
     )
@@ -303,7 +303,7 @@ export default function TeacherStudent() {
 
   if (!realData) {
     return (
-      <div className="min-h-screen bg-gray-50 p-4">
+      <div className="min-h-screen app-bg p-4">
         <Link to="/teacher" className="text-primary-500">← Orqaga</Link>
         <p className="mt-4 text-gray-500">O'quvchi topilmadi</p>
       </div>
@@ -325,8 +325,8 @@ export default function TeacherStudent() {
   })
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b border-gray-200 px-4 py-4">
+    <div className="min-h-screen app-bg">
+      <div className="glass-nav px-4 py-4">
         <div className="max-w-lg mx-auto flex items-center gap-3">
           <Link to="/teacher" className="p-2 hover:bg-gray-100 rounded-lg">
             <ArrowLeft className="w-5 h-5 text-gray-600" />
@@ -344,17 +344,17 @@ export default function TeacherStudent() {
 
       <div className="max-w-lg mx-auto p-4 space-y-4">
         <div className="grid grid-cols-3 gap-2">
-          <div className="bg-white rounded-xl p-3 text-center border border-gray-100">
+          <div className="glass-card rounded-xl p-3 text-center">
             <BookCheck className="w-5 h-5 text-primary-500 mx-auto mb-1" />
             <p className="text-lg font-bold text-gray-800">{submissions.length}</p>
             <p className="text-[10px] text-gray-500">Tekshiruvlar</p>
           </div>
-          <div className="bg-white rounded-xl p-3 text-center border border-gray-100">
-            <Target className="w-5 h-5 text-success-500 mx-auto mb-1" />
+          <div className="glass-card rounded-xl p-3 text-center">
+            <Target className="w-5 h-5 text-success-600 mx-auto mb-1" />
             <p className="text-lg font-bold text-gray-800">{avgScore}%</p>
             <p className="text-[10px] text-gray-500">O'rtacha</p>
           </div>
-          <div className="bg-white rounded-xl p-3 text-center border border-gray-100">
+          <div className="glass-card rounded-xl p-3 text-center">
             <AlertCircle className="w-5 h-5 text-accent-500 mx-auto mb-1" />
             <p className="text-lg font-bold text-gray-800">{weakTopics.size}</p>
             <p className="text-[10px] text-gray-500">Zaif mavzu</p>
@@ -380,7 +380,7 @@ export default function TeacherStudent() {
         <div className="space-y-4">
           <h2 className="text-base font-semibold text-gray-800">Tekshiruvlar ({submissions.length})</h2>
           {submissions.length === 0 ? (
-            <div className="bg-white rounded-xl p-6 text-center border border-gray-100">
+            <div className="glass-card rounded-xl p-6 text-center">
               <p className="text-sm text-gray-400">Hali tekshiruv yo'q</p>
             </div>
           ) : (

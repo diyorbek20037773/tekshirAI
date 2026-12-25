@@ -869,10 +869,17 @@ MUHIM CHEKLOV:
 
 O'QUVCHI MA'LUMOTLARI:
 - Sinf: {grade}-sinf
-- Jami tekshiruvlar: {total_submissions}
+- Jami tekshiruvlar (uy vazifasi): {total_submissions}
+- Jami viktorinalar: {total_quizzes}
 
-FAN BO'YICHA NATIJALAR:
+FAN BO'YICHA NATIJALAR (o'rtacha ball):
 {subjects_summary}
+
+FAOLLIK (qaysi fanni ko'p mashq qiladi — bu qiziqish belgisi):
+{activity_summary}
+
+O'SISH VA QOBILIYAT:
+{growth_summary}
 
 KUCHLI TOMONLAR: {strong_topics}
 ZAIF TOMONLAR: {weak_topics}
@@ -891,6 +898,8 @@ QOIDALAR:
 8. Motivatsion va rag'batlantiruvchi tonda yoz
 9. Zaif tomonlarni yaxshilash tavsiyasini ham ber
 10. Har bir kasb uchun qaysi fanlarga e'tibor berish kerakligini yoz
+11. Faqat ballga emas, faollikka (ko'p mashq qilingan fanlar) va o'sishga (xatolar ustida ishlash) ham qara
+12. "parent_message" — ota-onaga 2-3 gaplik iliq xabar: farzand nima qildi, nimada kuchli, qaysi yo'nalish mos
 
 JSON FORMAT (AYNAN SHU FORMATDA QAYTAR):
 {{
@@ -904,6 +913,8 @@ JSON FORMAT (AYNAN SHU FORMATDA QAYTAR):
             "advice": "<nima qilish kerak — 1 gap>"
         }}
     ],
+    "strengths": ["<kuchli tomon — qisqa>"],
+    "parent_message": "<ota-onaga 2-3 gaplik xabar>",
     "overall_summary": "<umumiy xulosa — 2-3 gap>",
     "improvement_plan": "<zaif tomonlarni yaxshilash rejasi — 2-3 gap>",
     "motivation": "<rag'batlantiruvchi gap>"
@@ -913,15 +924,27 @@ JSON FORMAT (AYNAN SHU FORMATDA QAYTAR):
         """
         O'quvchining fan natijalariga qarab kasbiy yo'nalishlarni bashorat qilish.
         student_data: {grade, total_submissions, subjects: {name: avg_score}, weak_topics, strong_topics}
+        Optional (quiz data, "Xatodan xotiraga"): total_quizzes, activity {name: {homework, quiz}},
+        growth_lines [str].
         """
         subjects_summary = ""
         for subj, score in (student_data.get("subjects") or {}).items():
             subjects_summary += f"- {subj}: {score}%\n"
+        activity_summary = ""
+        for subj, cnt in (student_data.get("activity") or {}).items():
+            if isinstance(cnt, dict):
+                activity_summary += (
+                    f"- {subj}: {cnt.get('homework', 0)} ta uy vazifasi, {cnt.get('quiz', 0)} ta viktorina\n"
+                )
+        growth_summary = "\n".join(f"- {line}" for line in (student_data.get("growth_lines") or []))
 
         prompt = self.CAREER_PREDICTION_PROMPT.format(
             grade=student_data.get("grade", 7),
             total_submissions=student_data.get("total_submissions", 0),
+            total_quizzes=student_data.get("total_quizzes", 0),
             subjects_summary=subjects_summary or "- Ma'lumot yetarli emas",
+            activity_summary=activity_summary or "- Ma'lumot yetarli emas",
+            growth_summary=growth_summary or "- Hali aniqlanmagan",
             strong_topics=", ".join(map(str, student_data.get("strong_topics") or [])) or "Hali aniqlanmagan",
             weak_topics=", ".join(map(str, student_data.get("weak_topics") or [])) or "Hali aniqlanmagan",
         )
@@ -953,6 +976,12 @@ JSON FORMAT (AYNAN SHU FORMATDA QAYTAR):
         result = gen.parsed
         if not isinstance(result.get("career_directions"), list):
             result["career_directions"] = []
+        result["career_directions"] = [c for c in result["career_directions"] if isinstance(c, dict)]
+        if not isinstance(result.get("strengths"), list):
+            result["strengths"] = []
+        result["strengths"] = [str(x) for x in result["strengths"] if x][:5]
+        if not isinstance(result.get("parent_message"), str):
+            result["parent_message"] = ""
         return result
 
     def get_api_stats(self) -> dict:

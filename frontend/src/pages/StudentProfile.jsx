@@ -63,7 +63,7 @@ export default function StudentProfile() {
 
       {/* Stat kartalar */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+        <div className="glass-card rounded-xl p-6 flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-primary-50 flex items-center justify-center">
             <BookCheck className="w-6 h-6 text-primary-500" />
           </div>
@@ -73,9 +73,9 @@ export default function StudentProfile() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+        <div className="glass-card rounded-xl p-6 flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-success-50 flex items-center justify-center">
-            <TrendingUp className="w-6 h-6 text-success-500" />
+            <TrendingUp className="w-6 h-6 text-success-600" />
           </div>
           <div>
             <p className="text-sm text-gray-500">O'rtacha ball</p>
@@ -83,9 +83,9 @@ export default function StudentProfile() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+        <div className="glass-card rounded-xl p-6 flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-accent-50 flex items-center justify-center">
-            <Target className="w-6 h-6 text-accent-500" />
+            <Target className="w-6 h-6 text-accent-600" />
           </div>
           <div>
             <p className="text-sm text-gray-500">To'g'ri masalalar</p>
@@ -95,7 +95,7 @@ export default function StudentProfile() {
       </div>
 
       {/* Progress grafik */}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+      <div className="glass-card rounded-xl p-6">
         <h2 className="text-lg font-semibold text-gray-800 mb-4">Progress grafik</h2>
         {chartData.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
@@ -122,7 +122,7 @@ export default function StudentProfile() {
       </div>
 
       {/* Submission tarixi */}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+      <div className="glass-card rounded-xl p-6">
         <h2 className="text-lg font-semibold text-gray-800 mb-4">Tekshiruvlar tarixi</h2>
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -142,7 +142,7 @@ export default function StudentProfile() {
                   <td className="py-3 px-4 text-sm text-gray-700">{sub.subject}</td>
                   <td className="py-3 px-4">
                     <span className={`text-sm font-bold ${
-                      (sub.score || 0) >= 70 ? 'text-success-500' : (sub.score || 0) >= 50 ? 'text-accent-500' : 'text-danger-500'
+                      (sub.score || 0) >= 70 ? 'text-success-600' : (sub.score || 0) >= 50 ? 'text-accent-600' : 'text-danger-500'
                     }`}>
                       {sub.score?.toFixed(0) || 0}%
                     </span>

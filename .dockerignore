@@ -1,0 +1,21 @@
+# Build context for deploy/render/Dockerfile (context = repo root).
+# Whitelist: send only what the image needs. Never ship .env, docs, PDFs, decks or uploads.
+# (The VPS kit in deploy/docker builds from its own release dir with its own .dockerignore.)
+*
+!requirements.txt
+!backend
+!scripts
+!frontend
+!admin_panel
+
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
+uploads
+# GLBs: gitignored in public/ (absent on Render); the image takes them from the
+# git-tracked frontend/dist/lesson-models instead, so keep that path.
+frontend/public/lesson-models
+frontend/public/mediapipe/wasm
+scripts/synthetic

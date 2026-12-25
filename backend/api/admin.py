@@ -3,7 +3,7 @@
 import hashlib
 import hmac
 import secrets
-from datetime import date, timedelta, datetime
+from datetime import date, timedelta, datetime, time
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Header
@@ -99,27 +99,26 @@ async def admin_login(data: AdminLogin):
 async def get_admin_stats(_=Depends(verify_admin_token), db: AsyncSession = Depends(get_db)):
     """Real ro'yxatdan o'tish va tekshiruv statistikasi."""
     today = date.today()
+    # Half-open ranges instead of date(created_at) == d (index-friendly, same rows)
+    day_start = datetime.combine(today, time.min)
+    day_end = day_start + timedelta(days=1)
+    week_start = day_start - timedelta(days=6)
 
-    students = await db.execute(select(func.count()).select_from(User).where(User.role == "student"))
-    teachers = await db.execute(select(func.count()).select_from(User).where(User.role == "teacher"))
-    parents = await db.execute(select(func.count()).select_from(User).where(User.role == "parent"))
-    directors = await db.execute(select(func.count()).select_from(User).where(User.role == "director"))
-
-    students_count = students.scalar() or 0
-    teachers_count = teachers.scalar() or 0
-    parents_count = parents.scalar() or 0
-    directors_count = directors.scalar() or 0
-
-    today_users = await db.execute(
-        select(func.count()).select_from(User).where(func.date(User.created_at) == today)
-    )
+    # One GROUP BY instead of four per-role COUNT queries
+    role_rows = await db.execute(select(User.role, func.count()).group_by(User.role))
+    role_counts = {role: cnt for role, cnt in role_rows.all()}
+    students_count = role_counts.get("student", 0)
+    teachers_count = role_counts.get("teacher", 0)
+    parents_count = role_counts.get("parent", 0)
+    directors_count = role_counts.get("director", 0)
 
     total_subs = await db.execute(
         select(func.count()).select_from(Submission).where(Submission.status == "completed")
     )
     today_subs = await db.execute(
         select(func.count()).select_from(Submission).where(
-            and_(func.date(Submission.created_at) == today, Submission.status == "completed")
+            Submission.created_at >= day_start, Submission.created_at < day_end,
+            Submission.status == "completed",
         )
     )
 
@@ -129,22 +128,28 @@ async def get_admin_stats(_=Depends(verify_admin_token), db: AsyncSession = Depe
         .group_by(User.viloyat)
     )
 
+    # Registrations of the last 7 days: one GROUP BY instead of seven COUNT queries
+    reg_day = func.date(User.created_at)
+    weekly_rows = await db.execute(
+        select(reg_day, func.count())
+        .where(User.created_at >= week_start, User.created_at < day_end)
+        .group_by(reg_day)
+    )
+    weekly_by_day = {d: cnt for d, cnt in weekly_rows.all()}
     weekly = []
     for i in range(6, -1, -1):
         d = today - timedelta(days=i)
-        count_result = await db.execute(
-            select(func.count()).select_from(User).where(func.date(User.created_at) == d)
-        )
-        weekly.append({"date": d.isoformat(), "count": count_result.scalar() or 0})
+        weekly.append({"date": d.isoformat(), "count": weekly_by_day.get(d, 0)})
+    today_registrations = weekly_by_day.get(today, 0)
 
-    today_by_role = {}
-    for role_name in ["student", "teacher", "parent", "director"]:
-        r = await db.execute(
-            select(func.count()).select_from(User).where(
-                func.date(User.created_at) == today, User.role == role_name
-            )
-        )
-        today_by_role[role_name] = r.scalar() or 0
+    # Today's registrations per role: one GROUP BY instead of four COUNT queries
+    today_role_rows = await db.execute(
+        select(User.role, func.count())
+        .where(User.created_at >= day_start, User.created_at < day_end)
+        .group_by(User.role)
+    )
+    today_role_counts = {role: cnt for role, cnt in today_role_rows.all()}
+    today_by_role = {r: today_role_counts.get(r, 0) for r in ["student", "teacher", "parent", "director"]}
 
     return {
         "students": students_count,
@@ -152,7 +157,7 @@ async def get_admin_stats(_=Depends(verify_admin_token), db: AsyncSession = Depe
         "parents": parents_count,
         "directors": directors_count,
         "total_users": students_count + teachers_count + parents_count + directors_count,
-        "today_registrations": today_users.scalar() or 0,
+        "today_registrations": today_registrations,
         "today_by_role": today_by_role,
         "total_submissions": total_subs.scalar() or 0,
         "today_submissions": today_subs.scalar() or 0,
@@ -459,23 +464,27 @@ async def get_submissions_stats(_=Depends(verify_admin_token), db: AsyncSession 
         .order_by(Submission.grade)
     )
 
+    # Last 14 days in ONE GROUP BY over a half-open range (was 28 per-day queries)
+    range_start = datetime.combine(today - timedelta(days=13), time.min)
+    range_end = datetime.combine(today, time.min) + timedelta(days=1)
+    sub_day = func.date(Submission.created_at)
+    daily_rows = await db.execute(
+        select(sub_day, func.count(), func.avg(Submission.score))
+        .where(
+            Submission.created_at >= range_start, Submission.created_at < range_end,
+            Submission.status == "completed",
+        )
+        .group_by(sub_day)
+    )
+    daily_by_day = {d: (cnt, avg) for d, cnt, avg in daily_rows.all()}
     daily_subs = []
     for i in range(13, -1, -1):
         d = today - timedelta(days=i)
-        count_result = await db.execute(
-            select(func.count()).select_from(Submission).where(
-                and_(func.date(Submission.created_at) == d, Submission.status == "completed")
-            )
-        )
-        avg_result = await db.execute(
-            select(func.avg(Submission.score)).select_from(Submission).where(
-                and_(func.date(Submission.created_at) == d, Submission.status == "completed")
-            )
-        )
+        cnt, avg = daily_by_day.get(d, (0, None))
         daily_subs.append({
             "date": d.isoformat(),
-            "count": count_result.scalar() or 0,
-            "avg_score": round(avg_result.scalar() or 0, 1),
+            "count": cnt or 0,
+            "avg_score": round(avg or 0, 1),
         })
 
     recent = await db.execute(
