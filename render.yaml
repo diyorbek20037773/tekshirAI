@@ -88,10 +88,10 @@ services:
 databases:
   - name: tekshirai-db
     region: frankfurt            # same region -> private network connection string
-    # Owner's choice: Free. It EXPIRES 30 days after creation (14-day grace to upgrade,
-    # then Render deletes it with all data), 1 GB, no backups, one per workspace.
-    # Upgrade before day 30: 0.1c-256mb = $6/mo.
-    plan: free
+    # Owner's choice (2026-12-26): paid 0.1c-256mb ($6/mo) + 5 GB disk ($0.30/GB = $1.50/mo).
+    # Paid DBs don't expire (the free one would have been deleted after 30 days).
+    plan: 0.1c-256mb
+    diskSizeGB: 5
     postgresMajorVersion: "16"   # same major as the old VPS / local DB (pg_dump restore)
     databaseName: tekshirai
     user: tekshirai_user
