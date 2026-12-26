@@ -352,7 +352,19 @@
       "fullstack": "Full-stack Developer",
       "cyber": "Cybersecurity Engineer"
     },
-    "experience": "{{count}}+ years of experience"
+    "experience": "{{count}}+ years of experience",
+    "grandFinal": "Grand-final team",
+    "others": "Also on the team",
+    "orgsLabel": "Education and work experience",
+    "orgs": {
+      "uwed": "University of World Economy and Diplomacy",
+      "donga": "Dong-A University",
+      "salubris": "Salubris",
+      "bojxona": "State Customs Committee of the Republic of Uzbekistan",
+      "lexlab": "LexLab",
+      "terdu": "Termez State University",
+      "mercury": "Mercury"
+    }
   },
   "footer": {
     "tagline": "Quality feedback for every student, powered by AI.",

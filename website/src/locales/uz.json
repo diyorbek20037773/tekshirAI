@@ -334,7 +334,19 @@
       "fullstack": "Full-stack dasturchi",
       "cyber": "Kiberxavfsizlik muhandisi"
     },
-    "experience": "{{count}}+ yil tajriba"
+    "experience": "{{count}}+ yil tajriba",
+    "grandFinal": "Grand-final jamoasi",
+    "others": "Jamoaning boshqa a'zolari",
+    "orgsLabel": "Ta'lim va ish tajribasi",
+    "orgs": {
+      "uwed": "Jahon iqtisodiyoti va diplomatiya universiteti",
+      "donga": "Dong-A universiteti",
+      "salubris": "Salubris",
+      "bojxona": "O'zbekiston Respublikasi Davlat bojxona qo'mitasi",
+      "lexlab": "LexLab",
+      "terdu": "Termiz davlat universiteti",
+      "mercury": "Mercury"
+    }
   },
   "footer": {
     "tagline": "AI bilan har bir o'quvchiga sifatli fikr-mulohaza.",

@@ -19,12 +19,25 @@ export const SOCIALS = [
   { key: 'email', label: 'Email', url: 'mailto:diyorbek20037377@gmail.com' },
 ]
 
-// Jamoa (Grand-final) — team_for_grand.pptx "Our team" slaydi; rasmlar public/team/ da
+// Jamoa a'zolari o'qigan/ishlagan tashkilotlar logolari (public/team/logos/).
+// Tashkilot to'liq nomi lokalizatsiyada: team.orgs.<kalit>
+export const ORGS = {
+  uwed: '/team/logos/uwed.webp',
+  donga: '/team/logos/donga.webp',
+  salubris: '/team/logos/salubris.webp',
+  bojxona: '/team/logos/bojxona.webp',
+  lexlab: '/team/logos/lexlab.webp',
+  terdu: '/team/logos/terdu.webp',
+  mercury: '/team/logos/mercury.webp',
+}
+
+// Jamoa — team_for_grand_final_UZ.pptx "Bizning jamoa" slaydi; rasmlar public/team/ da
 // years: tajriba (yil, "+" bilan); linkedin: profil havolasi; photo: null bo'lsa bosh harflar
+// grandFinal: true — Grand-final tarkibi (yuqorida, katta kartada); orgs: ORGS kalitlari
 export const TEAM = [
-  { name: 'Shaxobiddin Najmiddinov', roleKey: 'ceo', years: 2, photo: '/team/grand-1.jpg', linkedin: 'https://www.linkedin.com/in/shaxobiddin-najmiddinov-4a487b233/' },
-  { name: 'Ibragimov Azizbek', roleKey: 'business', years: 2, photo: '/team/grand-2.jpg', linkedin: 'https://www.linkedin.com/in/azizbek-ibragimov-33817a401/' },
-  { name: 'Ibragimov Diyorbek', roleKey: 'ai', years: 3, photo: '/team/grand-3.jpg', linkedin: 'https://www.linkedin.com/in/diyorbek-ibragimov-757830338/' },
+  { name: 'Shaxobiddin Najmiddinov', roleKey: 'ceo', years: 2, photo: '/team/grand-1.jpg', linkedin: 'https://www.linkedin.com/in/shaxobiddin-najmiddinov-4a487b233/', grandFinal: true, orgs: ['uwed', 'donga', 'salubris'] },
+  { name: 'Ibragimov Azizbek', roleKey: 'business', years: 2, photo: '/team/grand-2.jpg', linkedin: 'https://www.linkedin.com/in/azizbek-ibragimov-33817a401/', grandFinal: true, orgs: ['terdu', 'mercury'] },
+  { name: 'Ibragimov Diyorbek', roleKey: 'ai', years: 3, photo: '/team/grand-3.jpg', linkedin: 'https://www.linkedin.com/in/diyorbek-ibragimov-757830338/', grandFinal: true, orgs: ['bojxona', 'lexlab'] },
   { name: "Ubaydullayev G'iyosiddin", roleKey: 'fullstack', years: 3, photo: '/team/grand-4.jpg', linkedin: 'https://www.linkedin.com/in/g-iyosiddin-ubaydullayev-52427b382/' },
   { name: 'Musayev Eldor', roleKey: 'cyber', years: null, photo: '/team/grand-5.jpg', linkedin: 'https://www.linkedin.com/in/eldor-musayev-366884331/' },
 ]
