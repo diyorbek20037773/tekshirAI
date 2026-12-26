@@ -52,6 +52,41 @@ services:
       - key: DEMO_MODE           # 1 = one-click demo login (hackathon); 0 for real schools
         value: "1"
 
+  # Marketing website (www.tekshirai.uz) — free static site, built from the website/ snapshot.
+  # Hobby workspace includes 2 custom domains: app.tekshirai.uz + www.tekshirai.uz.
+  - type: web
+    runtime: static
+    name: tekshirai-website
+    rootDir: website
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    domains:
+      - www.tekshirai.uz         # DNS: CNAME www -> tekshirai-website.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_APP_URL
+        value: https://app.tekshirai.uz
+      - key: VITE_DASHBOARD_URL
+        value: https://tekshirai-dashboard.onrender.com
+
+  # Ministry geo-dashboard — free static site on its onrender.com URL (no 3rd custom domain).
+  - type: web
+    runtime: static
+    name: tekshirai-dashboard
+    rootDir: vazirlik-dashboard
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        value: https://tekshirai.onrender.com
+
 databases:
   - name: tekshirai-db
     region: frankfurt            # same region -> private network connection string
