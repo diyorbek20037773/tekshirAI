@@ -26,7 +26,7 @@
  *   "Kuzatuv" (3 of 14 regions red). Change the numbers here and the map,
  *   the queue and the "why" breakdown all follow.
  *
- * Levels — the app's original quality colours (red #ef4444 / amber #f59e0b / green #22c55e)
+ * Levels — strong, saturated red / amber / green (stroke = darker shade of the same hue)
  *   score ≥ 40  → "Ko'rish kerak" (red)
  *   25 – 39     → "Navbatda"      (amber)
  *   < 25        → "Kuzatuv"       (green)
@@ -37,10 +37,10 @@ export type RiskLevel = 'korish' | 'navbat' | 'kuzatuv';
 
 export const PRIMARY = '#2563EB';
 
-export const RISK_META: Record<RiskLevel, { label: string; color: string; range: string }> = {
-  korish: { label: "Ko'rish kerak", color: '#ef4444', range: '≥ 40' },
-  navbat: { label: 'Navbatda', color: '#f59e0b', range: '25–39' },
-  kuzatuv: { label: 'Kuzatuv', color: '#22c55e', range: '< 25' },
+export const RISK_META: Record<RiskLevel, { label: string; color: string; stroke: string; range: string }> = {
+  korish: { label: "Ko'rish kerak", color: '#DC2626', stroke: '#991B1B', range: '≥ 40' },
+  navbat: { label: 'Navbatda', color: '#F59E0B', stroke: '#B45309', range: '25–39' },
+  kuzatuv: { label: 'Kuzatuv', color: '#16A34A', stroke: '#166534', range: '< 25' },
 };
 
 export const RISK_ORDER: RiskLevel[] = ['korish', 'navbat', 'kuzatuv'];

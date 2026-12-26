@@ -4,7 +4,7 @@
 /*
  * Minimal "glass" UI.
  *  - Primary blue #2563EB (TekshirAI brand): primary buttons, active tabs, selected items only.
- *  - Risk levels use the original quality colours (#ef4444 / #f59e0b / #22c55e).
+ *  - Risk levels: strong red / amber / green (#DC2626 / #F59E0B / #16A34A).
  *  - Everything else neutral; tags are gray and translucent, only the icon is coloured.
  */
 :root {
@@ -80,14 +80,6 @@ body {
   color: #334155;
   white-space: nowrap;
 }
-.tag-btn { cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
-.tag-btn:hover { background: rgba(100, 116, 139, 0.16); }
-.tag-btn[aria-pressed="true"] {
-  background: rgba(37, 99, 235, 0.10);
-  border-color: var(--primary);
-  color: #0f172a;
-}
-
 /* ── Segmented tabs ── */
 .segmented {
   display: grid;
@@ -144,33 +136,9 @@ body {
 }
 .btn-primary:hover { background: #1D4ED8; }
 
-/* ── Queue rows ── */
-.queue-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 8px 8px 6px;
-  border-radius: 10px;
-  border-left: 2px solid transparent;
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-.queue-row:hover, .queue-row.is-hover { background: rgba(255, 255, 255, 0.7); }
-.queue-row-first { background: rgba(255, 255, 255, 0.5); padding-top: 10px; padding-bottom: 10px; }
-.queue-row.is-selected {
-  background: rgba(37, 99, 235, 0.08);
-  border-left-color: var(--primary);
-}
-
-/* ── Mobile bottom sheet ── */
-.sheet { transition: height 200ms ease; }
-@media (min-width: 768px) {
-  .sheet { transition: none; }
-}
-.legend-compact .tabular-nums { display: none; }
-.legend-compact { gap: 10px; padding: 6px 10px; }
-
+/* ── Map breadcrumb: current level ── */
+.icon-btn.is-current { background: var(--primary); color: var(--primary-ink); }
+.crumb-current { background: var(--primary); color: var(--primary-ink); }
 }
 
 /* ── Leaflet ── */
@@ -190,7 +158,7 @@ body {
 }
 .leaflet-control-attribution a { color: #475569 !important; }
 
-/* Area name labels: dark text with a white halo, no box */
+/* Area name labels: white text with a dark halo, readable on the strong risk fills */
 .leaflet-tooltip.area-label {
   background: transparent;
   border: none;
@@ -198,12 +166,12 @@ body {
   padding: 0;
   font-size: 11px;
   font-weight: 600;
-  color: #0f172a;
+  color: #ffffff;
   white-space: nowrap;
   text-shadow:
-    0 0 3px rgba(255, 255, 255, 1),
-    0 0 6px rgba(255, 255, 255, 0.95),
-    0 0 10px rgba(255, 255, 255, 0.8);
+    0 0 2px rgba(15, 23, 42, 0.95),
+    0 0 4px rgba(15, 23, 42, 0.8),
+    0 1px 6px rgba(15, 23, 42, 0.6);
   pointer-events: none;
 }
 .leaflet-tooltip.area-label-sm { font-size: 10px; font-weight: 500; }
@@ -222,6 +190,18 @@ body {
 }
 .leaflet-tooltip-top.glass-tip::before { border-top-color: rgba(255, 255, 255, 0.85); }
 
+.leaflet-popup.glass-popup .leaflet-popup-content-wrapper {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+  padding: 0;
+}
+.leaflet-popup.glass-popup .leaflet-popup-content { margin: 0; line-height: 1.4; }
+.leaflet-popup.glass-popup .leaflet-popup-tip { background: rgba(255, 255, 255, 0.88); }
+
 .leaflet-interactive { transition: fill-opacity 150ms ease; }
 
 @media (max-width: 640px) {
@@ -238,9 +218,4 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* Keep the map attribution visible above the mobile bottom sheet */
-@media (max-width: 767px) {
-  .leaflet-bottom.leaflet-right { bottom: calc(42dvh + 12px); }
 }
