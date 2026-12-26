@@ -10,11 +10,9 @@ services:
     dockerfilePath: ./deploy/render/Dockerfile
     dockerContext: .
     region: frankfurt            # closest Render region to Uzbekistan; can't change later
-    # Owner's choice: Free (0.1 CPU / 512 MB). It spins down after 15 min without inbound
-    # HTTP and takes ~1 min to wake, so the bot runs as a WEBHOOK (BOT_MODE below): a
-    # Telegram update is inbound HTTP and wakes the service. Paid alternative: 0.5c-512mb
-    # ($7/mo, never sleeps).
-    plan: free
+    # Owner's choice (2026-12-26): paid 0.5c-512mb = "Starter", $7/mo, 0.5 CPU / 512 MB,
+    # never sleeps. The bot still runs as a WEBHOOK (BOT_MODE below).
+    plan: 0.5c-512mb
     numInstances: 1              # exactly one instance: the bot runs inside the app
     healthCheckPath: /api/health
     autoDeployTrigger: commit    # each push to the linked branch deploys

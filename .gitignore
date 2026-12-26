@@ -61,3 +61,6 @@ frontend/public/mediapipe/wasm/
 
 # Server credentials screenshot (never commit)
 server_data.jpg
+
+# Render deploy secrets
+.env.render
