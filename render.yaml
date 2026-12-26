@@ -35,8 +35,8 @@ services:
         sync: false
       - key: BOT_MODE            # webhook -> https://<RENDER_EXTERNAL_URL>/api/telegram/webhook
         value: webhook
-      - key: WEBAPP_URL          # Mini App URL in bot buttons, e.g. https://app.tekshirai.uz
-        sync: false
+      - key: WEBAPP_URL          # Mini App URL in bot buttons (not a secret)
+        value: https://app.tekshirai.uz
       - key: ADMIN_PASSWORD      # /admin login, part 1
         sync: false
       - key: ADMIN_SECRET        # /admin login, part 2
