@@ -39,7 +39,7 @@ export const PRIMARY = '#2563EB';
 
 export const RISK_META: Record<RiskLevel, { label: string; color: string; stroke: string; range: string }> = {
   korish: { label: "Ko'rish kerak", color: '#DC2626', stroke: '#991B1B', range: '≥ 40' },
-  navbat: { label: 'Navbatda', color: '#F59E0B', stroke: '#B45309', range: '25–39' },
+  navbat: { label: 'Navbatda', color: '#F7F700', stroke: '#A16207', range: '25–39' },
   kuzatuv: { label: 'Kuzatuv', color: '#16A34A', stroke: '#166534', range: '< 25' },
 };
 

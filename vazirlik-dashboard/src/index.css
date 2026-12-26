@@ -4,7 +4,7 @@
 /*
  * Minimal "glass" UI.
  *  - Primary blue #2563EB (TekshirAI brand): primary buttons, active tabs, selected items only.
- *  - Risk levels: strong red / amber / green (#DC2626 / #F59E0B / #16A34A).
+ *  - Risk levels: strong red / amber / green (#DC2626 / #F7F700 / #16A34A).
  *  - Everything else neutral; tags are gray and translucent, only the icon is coloured.
  */
 :root {

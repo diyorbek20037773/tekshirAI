@@ -96,8 +96,9 @@ export default function MaktablarLayer({ tumanlarGeo, tumanName, viloyatName, sc
             pathOptions={{
               fillColor: RISK_META[s.level].color,
               fillOpacity: 1,
-              // White rim separates neighbouring dots and lifts them off the basemap.
-              color: active ? PRIMARY : '#ffffff',
+              // White rim separates neighbouring dots and lifts them off the basemap;
+              // bright yellow needs its darker stroke instead, or it melts into the light map.
+              color: active ? PRIMARY : s.level === 'navbat' ? RISK_META.navbat.stroke : '#ffffff',
               weight: active ? 2.5 : 1.5,
               opacity: 1,
             }}
