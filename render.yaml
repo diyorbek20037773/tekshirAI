@@ -1,57 +1,20 @@
 # TekshirAI — Render Blueprint (https://render.com/docs/blueprint-spec)
-# One Docker web service (FastAPI + Telegram bot polling + both SPAs) + one Render Postgres.
-# Owner guide (Uzbek): deploy/render/README.md. NEVER put real secret values in this file:
-# secrets are `sync: false` (typed in the Render Dashboard) or `generateValue: true`.
+# Only the two FREE static sites are defined here.
+#
+# The app web service `tekshirai` (FastAPI + Telegram bot) and the paid Render Postgres
+# `tekshirai-db` (~$14.50/mo together) were REMOVED on purpose (owner, 2027-01-01:
+# "14 dollarlik serverni o'chir umuman"). A DB backup is taken first, then both are deleted
+# by hand in the Dashboard AFTER this file is synced. Removing a resource from a Blueprint
+# doesn't delete it; deleting it while it's still defined here makes the next sync recreate
+# and bill it. Don't re-add them without the owner's OK.
+#
+# To bring the app back for $0 (Render Free web + Neon Free DB): the ready Blueprint is
+# D:/myprojects/tekshirai_backups/neon_plan/render.neon-free.yaml (not in git), and
+# backend/database.py already handles Neon's sslmode URLs.
+# NEVER put real secret values in this file.
 
 services:
-  - type: web
-    name: tekshirai
-    runtime: docker
-    dockerfilePath: ./deploy/render/Dockerfile
-    dockerContext: .
-    region: frankfurt            # closest Render region to Uzbekistan; can't change later
-    # Owner's choice (2026-12-26): paid 0.5c-512mb = "Starter", $7/mo, 0.5 CPU / 512 MB,
-    # never sleeps. The bot still runs as a WEBHOOK (BOT_MODE below).
-    plan: 0.5c-512mb
-    numInstances: 1              # exactly one instance: the bot runs inside the app
-    healthCheckPath: /api/health
-    autoDeployTrigger: commit    # each push to the linked branch deploys
-    domains:
-      - app.tekshirai.uz         # DNS: CNAME app -> <service>.onrender.com (see README)
-    envVars:
-      - key: DATABASE_URL        # backend/config.py rewrites postgresql:// -> +asyncpg
-        fromDatabase:
-          name: tekshirai-db
-          property: connectionString
-      - key: APP_ENV
-        value: production        # hides /docs; refuses to boot with a default SECRET_KEY
-      - key: SECRET_KEY          # JWT signing key, random 256-bit
-        generateValue: true
-      - key: GEMINI_API_KEYS     # comma-separated: key1,key2,key3
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
-      - key: TELEGRAM_BOT_TOKEN  # only ONE place may run this token (no second poller)
-        sync: false
-      - key: BOT_MODE            # webhook -> https://<RENDER_EXTERNAL_URL>/api/telegram/webhook
-        value: webhook
-      - key: WEBAPP_URL          # Mini App URL in bot buttons (not a secret)
-        value: https://app.tekshirai.uz
-      - key: ADMIN_PASSWORD      # /admin login, part 1
-        sync: false
-      - key: ADMIN_SECRET        # /admin login, part 2
-        sync: false
-      - key: WEBAUTHN_RP_ID
-        value: app.tekshirai.uz
-      - key: WEBAUTHN_RP_NAME
-        value: TekshirAI
-      - key: WEBAUTHN_ORIGIN
-        value: https://app.tekshirai.uz
-      - key: DEMO_MODE           # 1 = one-click demo login (hackathon); 0 for real schools
-        value: "1"
-
   # Marketing website (www.tekshirai.uz) — free static site, built from the website/ snapshot.
-  # Hobby workspace includes 2 custom domains: app.tekshirai.uz + www.tekshirai.uz.
   - type: web
     runtime: static
     name: tekshirai-website
@@ -70,7 +33,8 @@ services:
       - key: VITE_DASHBOARD_URL
         value: https://tekshirai-dashboard.onrender.com
 
-  # Ministry geo-dashboard — free static site on its onrender.com URL (no 3rd custom domain).
+  # Ministry geo-dashboard — free static site on its onrender.com URL.
+  # Its data API (tekshirai.onrender.com) is gone with the app service, so it shows no live data.
   - type: web
     runtime: static
     name: tekshirai-dashboard
@@ -84,15 +48,3 @@ services:
     envVars:
       - key: VITE_API_URL
         value: https://tekshirai.onrender.com
-
-databases:
-  - name: tekshirai-db
-    region: frankfurt            # same region -> private network connection string
-    # Owner's choice (2026-12-26): paid 0.1c-256mb ($6/mo) + 5 GB disk ($0.30/GB = $1.50/mo).
-    # Paid DBs don't expire (the free one would have been deleted after 30 days).
-    plan: 0.1c-256mb
-    diskSizeGB: 5
-    postgresMajorVersion: "16"   # same major as the old VPS / local DB (pg_dump restore)
-    databaseName: tekshirai
-    user: tekshirai_user
-    ipAllowList: []              # private network only; open temporarily in the Dashboard for a restore
